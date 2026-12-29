@@ -25,7 +25,19 @@ enum AppBootstrap {
         if isUITesting {
             return DemoPairingService()
         }
-        return MeshPairingService(store: KeychainSecretStore(service: keychainService))
+        return MeshPairingService(store: KeychainSecretStore(service: keychainService), pictures: makePictures())
+    }
+
+    /// Where the pictures of the assistant the paired hosts offered are kept: in memory under UI tests, else in
+    /// Application Support, where every store made here sees the same pictures.
+    static func makePictures() -> any AssistantPictureStore {
+        if isUITesting {
+            return MemoryAssistantPictureStore()
+        }
+        let directory = URL.applicationSupportDirectory
+            .appending(path: keychainService, directoryHint: .isDirectory)
+            .appending(path: "AssistantPictures", directoryHint: .isDirectory)
+        return FileAssistantPictureStore(directory: directory)
     }
 
     /// Connects a demo host and returns its id, for disconnecting it again.

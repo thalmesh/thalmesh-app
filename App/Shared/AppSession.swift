@@ -6,7 +6,8 @@ import ThalmeshAppUI
 
 /// Decides what the app shows: the shell when a host is paired or the demo was chosen before, else the first
 /// run screen (`AppStartPolicy`), at launch and when the paired hosts change; and whether the demo host is
-/// connected (in the demo, or alongside paired hosts when the user turns it on). One per app, shared by its windows.
+/// connected (in the demo, or alongside paired hosts when the user turns it on); and the picture of the assistant
+/// the paired hosts offered. One per app, shared by its windows.
 @MainActor
 @Observable
 final class AppSession {
@@ -26,6 +27,11 @@ final class AppSession {
     /// "Show the demo host" next to paired hosts; off after the first real pairing.
     private(set) var demoAlongside = !AppBootstrap.isUITesting
         && UserDefaults.standard.bool(forKey: AppSession.demoAlongsideKey)
+    /// The picture of the assistant: the one the first paired host in the hosts list offered. Nil when none did,
+    /// and always in the demo, so the avatar falls back to the assistant's initial.
+    private(set) var assistantImage: Image?
+    private let pictures = AppBootstrap.makePictures()
+    private var pictureRead: Task<Void, Never>?
     private var loadStarted = false
     private var demoHost: HostID?
 
@@ -106,6 +112,51 @@ final class AppSession {
     private func show(_ next: AppStart) {
         start = next
         updateDemoHost()
+        refreshAssistantImage()
+    }
+
+    /// The seam for the mesh: a paired host offered a picture of the assistant. Keeps it when it is a PNG or a
+    /// JPEG small enough (`AssistantPicture`) and shows it when that host is the first with one. An offer from a
+    /// scope that is not paired (any more) is ignored. Nothing calls this yet: no message from a host carries a
+    /// picture so far.
+    func hostOfferedAssistantPicture(_ data: Data, scope: String) async throws {
+        let picture = try AssistantPicture(data)
+        guard try await pairing.pairedHosts().contains(where: { $0.scope == scope }) else {
+            return
+        }
+        try pictures.set(picture, forScope: scope)
+        refreshAssistantImage()
+    }
+
+    /// Reads the picture of the assistant again; a newer read replaces one still running.
+    private func refreshAssistantImage() {
+        pictureRead?.cancel()
+        pictureRead = Task { await readAssistantImage() }
+    }
+
+    private func readAssistantImage() async {
+        var scopes: [String] = []
+        if start == .paired {
+            scopes = (try? await pairing.pairedHosts().map(\.scope)) ?? []
+        }
+        guard !Task.isCancelled else {
+            return
+        }
+        assistantImage = firstImage(scopes: scopes)
+    }
+
+    /// The picture of the first of `scopes` that has one that decodes. One that does not is forgotten.
+    private func firstImage(scopes: [String]) -> Image? {
+        for scope in scopes {
+            guard let picture = pictures.picture(forScope: scope) else {
+                continue
+            }
+            if let image = AssistantPictureImage.image(picture) {
+                return image
+            }
+            try? pictures.remove(scope: scope)
+        }
+        return nil
     }
 
     /// Connects or disconnects the demo host to match `AppStartPolicy.showsDemoHost`.

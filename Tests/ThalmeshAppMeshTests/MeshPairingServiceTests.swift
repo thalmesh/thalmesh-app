@@ -15,7 +15,7 @@ import ThalmeshIdentity
     }
 
     private func service() -> MeshPairingService {
-        MeshPairingService(store: store, useSecureEnclave: false)
+        MeshPairingService(store: store, pictures: MemoryAssistantPictureStore(), useSecureEnclave: false)
     }
 
     /// Starts a pairing and answers the approver's challenge; returns the approval and what the device showed.
@@ -94,6 +94,20 @@ import ThalmeshIdentity
         try await service.remove(scope: "scope-a")
         #expect(try await service.pairedHosts().isEmpty)
         #expect(store.keys() == [SecretKeys.pairedScopes], "only the empty list is left")
+    }
+
+    @Test func removeForgetsTheHostsAssistantPicture() async throws {
+        let pictures = MemoryAssistantPictureStore()
+        let service = MeshPairingService(store: store, pictures: pictures, useSecureEnclave: false)
+        let shown = try await reveal(service)
+        _ = try await service.complete(bundle: try approver.finish(shown.approval, requestText: shown.request).bundle)
+        let picture = try AssistantPicture(Data([0xFF, 0xD8, 0xFF, 0xE0]))
+        pictures.set(picture, forScope: "scope-a")
+        pictures.set(picture, forScope: "scope-b")
+
+        try await service.remove(scope: "scope-a")
+        #expect(pictures.picture(forScope: "scope-a") == nil)
+        #expect(pictures.picture(forScope: "scope-b") == picture, "another scope's picture stays")
     }
 
     @Test func aRestartResumesAtTheCommitment() async throws {

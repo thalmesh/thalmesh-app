@@ -4,17 +4,25 @@ import ThalmeshAppCore
 
 /// Core's `PairingService` over `PairingSession` and `PairedScopeStore`. It keeps the session of the pairing in
 /// progress between the steps; after a restart `pending()` finds the stored one again. Expired pairings are
-/// swept on the first call, off the main thread.
+/// swept on the first call, off the main thread. Removing a host also forgets the picture of the assistant it
+/// offered.
 public actor MeshPairingService: PairingService {
     public nonisolated let isHardwareBacked: Bool
     private let store: any SecretStore
+    private let pictures: any AssistantPictureStore
     private let identity: DeviceIdentity
     private var session: PairingSession?
     private var swept = false
 
-    /// `store` is the Keychain in the app; `useSecureEnclave` defaults to whether this device has one.
-    public init(store: any SecretStore, useSecureEnclave: Bool = SecureEnclave.isAvailable) {
+    /// `store` is the Keychain in the app; `pictures` keeps the assistant pictures the hosts offered, and loses a
+    /// host's when it is removed; `useSecureEnclave` defaults to whether this device has one.
+    public init(
+        store: any SecretStore,
+        pictures: any AssistantPictureStore,
+        useSecureEnclave: Bool = SecureEnclave.isAvailable
+    ) {
         self.store = store
+        self.pictures = pictures
         identity = DeviceIdentity(store: store, useSecureEnclave: useSecureEnclave)
         isHardwareBacked = identity.isHardwareBacked
     }
@@ -73,6 +81,8 @@ public actor MeshPairingService: PairingService {
 
     public func remove(scope: String) throws {
         try PairedScopeStore(store: store).remove(scope)
+        // The host is gone either way; a picture left behind is shown by no one.
+        try? pictures.remove(scope: scope)
     }
 
     /// Removes expired pairings once per launch. A failed sweep is not fatal: starting a pairing replaces what an
