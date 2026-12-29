@@ -82,7 +82,7 @@ import ThalmeshMessaging
     @Test func aNewLinkStartsFromTheScopesSavedState() async throws {
         let fixture = try MeshRuntimeFixture()
         let saved = MeshLinkFixture()
-        try saved.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try saved.snapshot(from: "node-b", [("t1", "Linden", "")])
         var events = await saved.link.events().makeAsyncIterator()
         _ = await nextChats(&events)
         _ = await nextChats(&events)
@@ -91,7 +91,7 @@ import ThalmeshMessaging
 
         let (link, runtime) = try await fixture.factory.makeLink(for: fixture.scope)
         var restored = await link.events().makeAsyncIterator()
-        #expect(await nextChats(&restored)?.map(\.title) == ["Juniper"])
+        #expect(await nextChats(&restored)?.map(\.title) == ["Linden"])
         await link.stop()
         await runtime.stop()
     }

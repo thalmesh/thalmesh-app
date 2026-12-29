@@ -25,7 +25,7 @@ import ThalmeshMessaging
     /// The fixture's link after a snapshot from "node-b" with one tab.
     func snapshotted() async throws -> MeshLinkState {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         _ = await nextChats(&events)
         _ = await nextChats(&events)
         return await fixture.link.saved()
@@ -55,12 +55,12 @@ import ThalmeshMessaging
             saves.add()
         }
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         _ = await nextChats(&events)
         _ = await nextChats(&events)
         // The link saves right after it told its listeners.
         #expect(await eventually { saves.count == 1 })
-        #expect(file.load().chatsByNode["node-b"]?.map(\.title) == ["Juniper"])
+        #expect(file.load().chatsByNode["node-b"]?.map(\.title) == ["Linden"])
         fixture.session.push(FakeMeshSession.body(
             TMKinds.stateSnapshot, from: "node-b", payload: try TMAppStateSnapshot.with { $0.heartbeat = true }.serializedData()))
         fixture.session.push(FakeMeshSession.body(
@@ -77,8 +77,8 @@ import ThalmeshMessaging
         state.cards.open(PermissionRequest(
             id: "p-1",
             chat: fixture.chat("node-b", "t1"),
-            asker: "Juniper",
-            title: "Juniper asks for a permission",
+            asker: "Linden",
+            title: "Linden asks for a permission",
             what: "deploy",
             place: "",
             outside: false,
