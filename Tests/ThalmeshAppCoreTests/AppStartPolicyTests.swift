@@ -2,9 +2,9 @@ import Testing
 import ThalmeshAppCore
 
 @Suite struct AppStartPolicyTests {
-    @Test func atLaunchTheDemoChoiceWinsThenPairedHosts() {
+    @Test func atLaunchPairedHostsWinThenTheDemoChoice() {
         #expect(AppStartPolicy.atLaunch(demoChosen: true, pairedHosts: 0) == .demo)
-        #expect(AppStartPolicy.atLaunch(demoChosen: true, pairedHosts: 2) == .demo)
+        #expect(AppStartPolicy.atLaunch(demoChosen: true, pairedHosts: 2) == .paired)
         #expect(AppStartPolicy.atLaunch(demoChosen: false, pairedHosts: 1) == .paired)
         #expect(AppStartPolicy.atLaunch(demoChosen: false, pairedHosts: 0) == .firstRun)
     }
@@ -16,8 +16,15 @@ import ThalmeshAppCore
         #expect(AppStartPolicy.afterHostsChanged(.firstRun, pairedHosts: 0) == .firstRun)
     }
 
-    @Test func theDemoStaysWhateverTheHosts() {
+    @Test func theFirstRealPairingLeavesTheDemo() {
+        #expect(AppStartPolicy.afterHostsChanged(.demo, pairedHosts: 1) == .paired)
         #expect(AppStartPolicy.afterHostsChanged(.demo, pairedHosts: 0) == .demo)
-        #expect(AppStartPolicy.afterHostsChanged(.demo, pairedHosts: 3) == .demo)
+    }
+
+    @Test func theDemoHostShowsInTheDemoOrWhenTurnedOnAgain() {
+        #expect(AppStartPolicy.showsDemoHost(.demo, demoAlongside: false))
+        #expect(!AppStartPolicy.showsDemoHost(.paired, demoAlongside: false))
+        #expect(AppStartPolicy.showsDemoHost(.paired, demoAlongside: true))
+        #expect(!AppStartPolicy.showsDemoHost(.firstRun, demoAlongside: true))
     }
 }

@@ -7,10 +7,18 @@ struct HostsScreen: View {
     let model: AppModel
     @State private var paired: PairedHosts
     @State private var isPairing = false
+    private let demoHost: Binding<Bool>?
 
-    /// `onHostsChanged` hears how many hosts are paired after each change.
-    init(model: AppModel, pairing: any PairingService, onHostsChanged: @escaping (Int) -> Void = { _ in }) {
+    /// `onHostsChanged` hears how many hosts are paired after each change. `demoHost`, when given, is "Show the
+    /// demo host" next to the paired hosts.
+    init(
+        model: AppModel,
+        pairing: any PairingService,
+        demoHost: Binding<Bool>? = nil,
+        onHostsChanged: @escaping (Int) -> Void = { _ in }
+    ) {
         self.model = model
+        self.demoHost = demoHost
         _paired = State(initialValue: PairedHosts(service: pairing, onChange: onHostsChanged))
     }
 
@@ -36,6 +44,11 @@ struct HostsScreen: View {
                 Section("This phone") {
                     LabeledContent("Lock after", value: "\(Int(LockPolicy.defaultAwayLimit / 60)) min away")
                         .frame(minHeight: Theme.target)
+                    if let demoHost {
+                        Toggle("Show the demo host", isOn: demoHost)
+                            .frame(minHeight: Theme.target)
+                            .accessibilityIdentifier("hosts-show-demo")
+                    }
                 }
             }
             .navigationTitle("Hosts")

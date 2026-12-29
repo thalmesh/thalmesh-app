@@ -8,14 +8,18 @@ public struct HostsSettingsView: View {
     @State private var paired: PairedHosts
     @State private var isPairing = false
     @State private var removing: PairedHostItem?
+    private let demoHost: Binding<Bool>?
 
-    /// `onHostsChanged` hears how many hosts are paired after each change.
+    /// `onHostsChanged` hears how many hosts are paired after each change. `demoHost`, when given, is "Show the
+    /// demo host" next to the paired hosts.
     public init(
         model: AppModel,
         pairing: any PairingService,
+        demoHost: Binding<Bool>? = nil,
         onHostsChanged: @escaping (Int) -> Void = { _ in }
     ) {
         self.model = model
+        self.demoHost = demoHost
         _paired = State(initialValue: PairedHosts(service: pairing, onChange: onHostsChanged))
     }
 
@@ -41,6 +45,10 @@ public struct HostsSettingsView: View {
             }
             PairingErrorText(text: paired.error)
             HStack {
+                if let demoHost {
+                    Toggle("Show the demo host", isOn: demoHost)
+                        .accessibilityIdentifier("hosts-show-demo")
+                }
                 Spacer()
                 Button("Add host") { isPairing = true }
                     .accessibilityIdentifier("hosts-add")

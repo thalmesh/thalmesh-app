@@ -10,18 +10,22 @@ public struct AppShell: View {
     private let gate: ApprovalGate
     private let pairing: any PairingService
     private let onHostsChanged: (Int) -> Void
+    private let demoHost: Binding<Bool>?
     @State private var selection: ChatID?
 
-    /// `onHostsChanged` hears how many hosts are paired after each change in the Hosts tab.
+    /// `onHostsChanged` hears how many hosts are paired after each change in the Hosts tab. `demoHost`, when
+    /// given, is the Hosts tab's "Show the demo host".
     public init(
         model: AppModel,
         gate: ApprovalGate,
         pairing: any PairingService,
+        demoHost: Binding<Bool>? = nil,
         onHostsChanged: @escaping (Int) -> Void = { _ in }
     ) {
         self.model = model
         self.gate = gate
         self.pairing = pairing
+        self.demoHost = demoHost
         self.onHostsChanged = onHostsChanged
     }
 
@@ -32,7 +36,7 @@ public struct AppShell: View {
                 .tabItem { Label("Chats", systemImage: "bubble.left.and.bubble.right") }
             ThingsPlaceholderView()
                 .tabItem { Label("Things", systemImage: "checklist") }
-            HostsScreen(model: model, pairing: pairing, onHostsChanged: onHostsChanged)
+            HostsScreen(model: model, pairing: pairing, demoHost: demoHost, onHostsChanged: onHostsChanged)
                 .tabItem { Label("Hosts", systemImage: "server.rack") }
         }
         .tint(Theme.accent)
