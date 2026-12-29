@@ -34,6 +34,8 @@ extension AppModel {
         case .refused(let reason):
             apply(.settled(id: id, chat: chat), from: chat.host)
             return reason
+        case .unavailable(let reason):
+            return reason
         case .offline:
             return "Not connected. Try again when the host is back."
         case .noAnswer, nil:

@@ -6,4 +6,6 @@ public enum SendError: Error, Hashable, Sendable {
     case noAnswer
     /// The host cannot be reached now.
     case offline
+    /// The host cannot do this at all yet; the reason is for the user. Nothing was sent, so a card stays open.
+    case unavailable(String)
 }
