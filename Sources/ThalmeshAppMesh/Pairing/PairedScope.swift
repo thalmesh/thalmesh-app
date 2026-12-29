@@ -1,7 +1,7 @@
 import Foundation
 
 /// A scope this device is enrolled in, as the checked pairing bundle described it. Everything here comes from
-/// signed records except `caPathHint`.
+/// the admin-signed bundle.
 public struct PairedScope: Codable, Equatable, Sendable {
     /// The scope id.
     public var scope: String
@@ -13,10 +13,8 @@ public struct PairedScope: Codable, Equatable, Sendable {
     public var mailbox: String
     /// This device's NATS user public key ("U...").
     public var natsUser: String
-    /// The scope's hubs in preference order.
+    /// The scope's hubs in preference order, each with at least one `wss://` URL.
     public var hubs: [PairedHub]
-    /// Where the approver said the scope's CA certificate is; informational, never trusted. Nil when not given.
-    public var caPathHint: String?
 
     public init(
         scope: String,
@@ -24,8 +22,7 @@ public struct PairedScope: Codable, Equatable, Sendable {
         nodeID: String,
         mailbox: String,
         natsUser: String,
-        hubs: [PairedHub],
-        caPathHint: String?
+        hubs: [PairedHub]
     ) {
         self.scope = scope
         self.rootPublicKey = rootPublicKey
@@ -33,6 +30,5 @@ public struct PairedScope: Codable, Equatable, Sendable {
         self.mailbox = mailbox
         self.natsUser = natsUser
         self.hubs = hubs
-        self.caPathHint = caPathHint
     }
 }

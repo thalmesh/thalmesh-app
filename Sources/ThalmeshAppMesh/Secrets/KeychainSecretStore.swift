@@ -31,7 +31,11 @@ public struct KeychainSecretStore: SecretStore {
     }
 
     public func set(_ data: Data, for key: String) throws {
-        let update = [kSecValueData as String: data]
+        // The accessibility goes into the update too, so an item from an older build gets this class.
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
         let status = SecItemUpdate(baseQuery(key) as CFDictionary, update as CFDictionary)
         if status == errSecSuccess {
             return
@@ -53,6 +57,26 @@ public struct KeychainSecretStore: SecretStore {
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError(status: status)
         }
+    }
+
+    public func keys() throws -> [String] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            return []
+        }
+        guard status == errSecSuccess else {
+            throw KeychainError(status: status)
+        }
+        let items = result as? [[String: Any]] ?? []
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
     }
 
     private func baseQuery(_ key: String) -> [String: Any] {

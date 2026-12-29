@@ -19,6 +19,15 @@ enum SecretKeys {
         "scope.\(scope).pending"
     }
 
+    /// The scope whose pending pairing `key` holds, nil for any other key.
+    static func pendingScope(_ key: String) -> String? {
+        guard key.hasPrefix("scope."), key.hasSuffix(".pending") else {
+            return nil
+        }
+        let scope = key.dropFirst("scope.".count).dropLast(".pending".count)
+        return scope.isEmpty ? nil : String(scope)
+    }
+
     /// Every per-scope key, for removing a scope.
     static func all(_ scope: String) -> [String] {
         [identity(scope), natsSeed(scope), pending(scope)]

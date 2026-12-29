@@ -48,12 +48,16 @@ public struct DeviceIdentity: Sendable {
             return nil
         }
         let body = Data(stored.dropFirst())
-        switch Tag(rawValue: first) {
-        case .secureEnclave:
-            return try SecureEnclaveSigner(dataRepresentation: body)
-        case .software:
-            return try SoftwareSigner(scalar: body)
-        case nil:
+        do {
+            switch Tag(rawValue: first) {
+            case .secureEnclave:
+                return try SecureEnclaveSigner(dataRepresentation: body)
+            case .software:
+                return try SoftwareSigner(scalar: body)
+            case nil:
+                throw PairingError.storedKeyUnreadable
+            }
+        } catch {
             throw PairingError.storedKeyUnreadable
         }
     }

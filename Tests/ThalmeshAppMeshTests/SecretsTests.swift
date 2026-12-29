@@ -1,4 +1,5 @@
 import Foundation
+import NKeys
 import Testing
 import ThalmeshIdentity
 @testable import ThalmeshAppMesh
@@ -26,26 +27,36 @@ import ThalmeshIdentity
         #expect(made.publicKey.verify(context: "test", message: Data("hello".utf8), signature: sig))
     }
 
+    @Test func aCorruptStoredKeyIsUnreadable() throws {
+        try store.set(Data([2, 1, 2, 3]), for: SecretKeys.identity("scope-a"))
+        #expect(throws: PairingError.storedKeyUnreadable) {
+            try DeviceIdentity(store: store, useSecureEnclave: false).signer(scope: "scope-a")
+        }
+    }
+
     @Test func theNatsSeedStaysInTheStore() throws {
         let user = try NatsUserKey.make(scope: "scope-a", store: store)
         #expect(RosterFields.isNATSUser(user))
         let credential = try #require(try NatsUserKey.credential(scope: "scope-a", store: store))
-        #expect(!credential.description.contains("SU"))
+        guard case .nkeySeed(let seed) = credential else {
+            Issue.record("expected a seed credential")
+            return
+        }
+        #expect(try KeyPair(seed: seed).publicKeyEncoded == user)
+        #expect(!credential.description.contains(seed))
     }
 
     @Test func removingAScopeDeletesItsSecrets() throws {
         let identity = DeviceIdentity(store: store, useSecureEnclave: false)
         let approver = try TestApprover()
-        var session = try PairingSession.start(scope: "scope-a", nodeID: "app-1", store: store, identity: identity)
-        let approval = try approver.begin(commitmentText: session.commitmentText)
-        let shown = try session.reveal(challengeText: try approval.challengeText)
-        _ = try session.complete(bundleText: try approver.finish(approval, requestText: shown.request).bundle)
-        #expect(store.keys.contains(SecretKeys.identity("scope-a")))
-        #expect(store.keys.contains(SecretKeys.natsSeed("scope-a")))
+        let session = try PairingSession.start(scope: "scope-a", nodeID: "app-1", store: store, identity: identity)
+        _ = try approver.pair(session, now: .now)
+        #expect(store.keys().contains(SecretKeys.identity("scope-a")))
+        #expect(store.keys().contains(SecretKeys.natsSeed("scope-a")))
 
         let paired = PairedScopeStore(store: store)
         try paired.remove("scope-a")
         #expect(try paired.list().isEmpty)
-        #expect(store.keys == [SecretKeys.pairedScopes])
+        #expect(store.keys() == [SecretKeys.pairedScopes])
     }
 }

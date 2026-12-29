@@ -20,6 +20,8 @@ public enum PairingError: LocalizedError, Equatable {
     case badBundle
     /// The bundle is well formed but does not enrol this device.
     case bundleRefused
+    /// The bundle names no hub with a `wss://` URL, so the app could not connect.
+    case noReachableHub
     /// A stored identity key is in a form this app does not know.
     case storedKeyUnreadable
 
@@ -32,7 +34,8 @@ public enum PairingError: LocalizedError, Equatable {
         case .noPending:
             return "No pairing is in progress. Start again."
         case .expired:
-            return "This pairing took longer than 15 minutes and has expired. Start again."
+            let minutes = Int(PendingPairing.timeLimit / 60)
+            return "This pairing took longer than \(minutes) minutes and has expired. Start again."
         case .badChallenge:
             return "That is not a pairing challenge. Copy the whole challenge text and paste it again."
         case .secondChallenge:
@@ -43,6 +46,8 @@ public enum PairingError: LocalizedError, Equatable {
             return "That is not a pairing approval. Copy the whole approval text and paste it again."
         case .bundleRefused:
             return "The approval does not match this pairing. Nothing was saved."
+        case .noReachableHub:
+            return "The approval names no hub this app can reach. Ask the approver to add a hub's wss:// address."
         case .storedKeyUnreadable:
             return "A stored key on this device cannot be read. Remove the scope and pair again."
         }

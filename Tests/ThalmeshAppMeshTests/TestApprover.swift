@@ -12,7 +12,7 @@ struct TestApprover {
     let admin = SoftwareSigner()
     let records: [TMSignedRecord]
 
-    init() throws {
+    init(appURLs: [String] = [Self.hubURL]) throws {
         let root = self.root
         let admin = self.admin
         let hub = SoftwareSigner()
@@ -38,7 +38,7 @@ struct TestApprover {
                 $0.natsUser = "U" + String(repeating: "H", count: 55)
                 $0.rolesAllowed = ["hub"]
                 $0.hubLeafUrls = ["tls://hub-a.invalid:7422"]
-                $0.appWebsocketUrls = [Self.hubURL]
+                $0.appWebsocketUrls = appURLs
             }),
         ]
     }
@@ -50,12 +50,21 @@ struct TestApprover {
     }
 
     /// Steps 4 to 6: checks R and returns the approver's code and the signed bundle as text.
-    func finish(_ approval: Approval, requestText: String, caHint: String = "") throws -> (sas: String, bundle: String) {
+    func finish(_ approval: Approval, requestText: String) throws -> (sas: String, bundle: String) {
         let r = try #require(Base64URL.decode(requestText))
         let (q, sas) = try approval.finish(reveal: r)
         let node = try ApproverRecords.nodeRecord(admin: admin, request: q, grant: Grant(enrolledAtUnixMs: 1))
-        let sb = try ApproverRecords.bundle(admin: admin, root: root.publicKey, node: node, records: records, caHint: caHint)
+        let sb = try ApproverRecords.bundle(admin: admin, root: root.publicKey, node: node, records: records, caHint: "")
         return (sas, Base64URL.encode(try sb.serializedData()))
+    }
+}
+
+extension TestApprover {
+    /// Runs a session through reveal and complete at `now` and returns the paired scope.
+    func pair(_ session: PairingSession, now: Date) throws -> PairedScope {
+        let approval = try begin(commitmentText: session.commitmentText)
+        let shown = try session.reveal(challengeText: try approval.challengeText, now: now)
+        return try session.complete(bundleText: try finish(approval, requestText: shown.request).bundle, now: now)
     }
 }
 

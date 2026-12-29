@@ -5,6 +5,8 @@ import Foundation
 struct PendingPairing: Codable, Equatable {
     /// How long a pairing may take, in seconds.
     static let timeLimit: TimeInterval = 15 * 60
+    /// How far the clock may be behind `createdAt` before the pairing counts as expired, in seconds.
+    static let clockSkew: TimeInterval = 2 * 60
 
     /// The serialized JoinRequest.
     var request: Data
@@ -12,9 +14,10 @@ struct PendingPairing: Codable, Equatable {
     var challenge: Data?
     var createdAt: Date
 
-    /// Whether the pairing is past its time limit at `now`.
+    /// Whether the pairing is past its time limit at `now`, or `now` is well before it began (a clock set back).
     func isExpired(at now: Date) -> Bool {
-        now.timeIntervalSince(createdAt) > Self.timeLimit
+        let age = now.timeIntervalSince(createdAt)
+        return age > Self.timeLimit || age < -Self.clockSkew
     }
 
     static func load(scope: String, from store: any SecretStore) throws -> PendingPairing? {

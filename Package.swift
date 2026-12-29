@@ -40,6 +40,7 @@ let package = Package(
                 "ThalmeshAppMesh",
                 .product(name: "ThalmeshIdentity", package: "thalmesh"),
                 .product(name: "ThalmeshMessaging", package: "thalmesh-messaging"),
+                .product(name: "NKeys", package: "nkeys.swift"),
             ]),
     ]
 )

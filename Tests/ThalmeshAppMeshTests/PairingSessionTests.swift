@@ -1,6 +1,8 @@
 import Foundation
+import NKeys
 import Testing
 import ThalmeshIdentity
+import ThalmeshMessaging
 @testable import ThalmeshAppMesh
 
 @Suite struct PairingSessionTests {
@@ -12,16 +14,17 @@ import ThalmeshIdentity
         approver = try TestApprover()
     }
 
-    private func begin() throws -> PairingSession {
+    private func begin(_ store: InMemorySecretStore? = nil, node: String = "app-1") throws -> PairingSession {
+        let store = store ?? self.store
         let identity = DeviceIdentity(store: store, useSecureEnclave: false)
-        return try PairingSession.start(scope: "scope-a", nodeID: "app-1", store: store, identity: identity, now: start)
+        return try PairingSession.start(scope: "scope-a", nodeID: node, store: store, identity: identity, now: start)
     }
 
     @Test func happyPathGivesThePairedScopeWithItsHub() throws {
-        var session = try begin()
+        let session = try begin()
         let approval = try approver.begin(commitmentText: session.commitmentText)
         let shown = try session.reveal(challengeText: try approval.challengeText, now: start)
-        let (sas, bundle) = try approver.finish(approval, requestText: shown.request, caHint: "/etc/ca.pem")
+        let (sas, bundle) = try approver.finish(approval, requestText: shown.request)
         #expect(shown.sas == sas)
         #expect(shown.sas.count == 6)
 
@@ -30,22 +33,30 @@ import ThalmeshIdentity
         #expect(paired.nodeID == "app-1")
         #expect(paired.rootPublicKey == approver.root.publicKey.sec1)
         #expect(paired.hubs == [PairedHub(nodeID: "hub-a", appWebSocketURLs: [TestApprover.hubURL])])
-        #expect(paired.caPathHint == "/etc/ca.pem")
-        #expect(RosterFields.isNATSUser(paired.natsUser))
         #expect(try PairedScopeStore(store: store).list() == [paired])
         #expect(try PairingSession(resuming: "scope-a", store: store) == nil)
     }
 
+    @Test func theStoredKeysAreTheEnrolledOnes() throws {
+        let session = try begin()
+        let approval = try approver.begin(commitmentText: session.commitmentText)
+        let shown = try session.reveal(challengeText: try approval.challengeText, now: start)
+        let request = try TMJoinRequest(serializedBytes: try #require(Base64URL.decode(shown.request)))
+        let paired = try session.complete(bundleText: try approver.finish(approval, requestText: shown.request).bundle, now: start)
+
+        let signer = try #require(try DeviceIdentity(store: store, useSecureEnclave: false).signer(scope: "scope-a"))
+        #expect(signer.publicKey.sec1 == request.identityPublicKey)
+        let seed = try #require(try store.data(for: SecretKeys.natsSeed("scope-a")))
+        #expect(try KeyPair(seed: String(decoding: seed, as: UTF8.self)).publicKeyEncoded == paired.natsUser)
+    }
+
     @Test func aBundleForAnotherDeviceIsRefused() throws {
-        var session = try begin()
+        let session = try begin()
         let approval = try approver.begin(commitmentText: session.commitmentText)
         _ = try session.reveal(challengeText: try approval.challengeText, now: start)
 
         // The approver signs a bundle for a different device's request.
-        let otherStore = InMemorySecretStore()
-        var other = try PairingSession.start(
-            scope: "scope-a", nodeID: "app-2", store: otherStore,
-            identity: DeviceIdentity(store: otherStore, useSecureEnclave: false), now: start)
+        let other = try begin(InMemorySecretStore(), node: "app-2")
         let shown = try other.reveal(challengeText: try approval.challengeText, now: start)
         let otherApproval = Approval(commitment: try #require(Base64URL.decode(other.commitmentText)), challenge: approval.challenge)
         let (_, bundle) = try approver.finish(otherApproval, requestText: shown.request)
@@ -56,8 +67,22 @@ import ThalmeshIdentity
         #expect(try PairedScopeStore(store: store).list().isEmpty)
     }
 
+    @Test func aBundleWithoutAWssHubIsRefused() throws {
+        let leafOnly = try TestApprover(appURLs: ["ws://hub-a.invalid:80"])
+        #expect(throws: PairingError.noReachableHub) {
+            try leafOnly.pair(try begin(), now: start)
+        }
+        #expect(try PairedScopeStore(store: store).list().isEmpty)
+    }
+
+    @Test func onlyWssURLsAreKept() throws {
+        let mixed = try TestApprover(appURLs: ["ws://hub-a.invalid:80", TestApprover.hubURL])
+        let paired = try mixed.pair(try begin(), now: start)
+        #expect(paired.hubs.map(\.appWebSocketURLs) == [[TestApprover.hubURL]])
+    }
+
     @Test func aSecondChallengeIsRefusedAlsoAfterARestart() throws {
-        var session = try begin()
+        let session = try begin()
         let first = try approver.begin(commitmentText: session.commitmentText)
         let second = try approver.begin(commitmentText: session.commitmentText)
         let shown = try session.reveal(challengeText: try first.challengeText, now: start)
@@ -65,25 +90,26 @@ import ThalmeshIdentity
             try session.reveal(challengeText: try second.challengeText, now: start)
         }
 
-        var resumed = try #require(try PairingSession(resuming: "scope-a", store: store))
+        let resumed = try #require(try PairingSession(resuming: "scope-a", store: store))
         #expect(throws: PairingError.secondChallenge) {
             try resumed.reveal(challengeText: try second.challengeText, now: start)
         }
         #expect(try resumed.reveal(challengeText: try first.challengeText, now: start) == shown)
     }
 
-    @Test func aPairingExpiresAfterFifteenMinutes() throws {
-        var session = try begin()
-        let approval = try approver.begin(commitmentText: session.commitmentText)
-        let late = start.addingTimeInterval(15 * 60 + 1)
-        #expect(throws: PairingError.expired) {
-            try session.reveal(challengeText: try approval.challengeText, now: late)
+    @Test func aSecondChallengeIsRefusedThroughAnOlderSessionValue() throws {
+        let older = try begin()
+        let newer = try #require(try PairingSession(resuming: "scope-a", store: store))
+        let first = try approver.begin(commitmentText: older.commitmentText)
+        let second = try approver.begin(commitmentText: older.commitmentText)
+        _ = try newer.reveal(challengeText: try first.challengeText, now: start)
+        #expect(throws: PairingError.secondChallenge) {
+            try older.reveal(challengeText: try second.challengeText, now: start)
         }
-        #expect(store.keys.isEmpty)
     }
 
     @Test func badTextGivesAPairingError() throws {
-        var session = try begin()
+        let session = try begin()
         #expect(throws: PairingError.badChallenge) {
             try session.reveal(challengeText: "not base64 !", now: start)
         }
@@ -98,7 +124,7 @@ import ThalmeshIdentity
     }
 
     @Test func pastedTextMayHaveWhitespace() throws {
-        var session = try begin()
+        let session = try begin()
         let approval = try approver.begin(commitmentText: session.commitmentText)
         let text = try approval.challengeText
         let wrapped = " " + text.prefix(10) + "\n" + text.dropFirst(10) + "\n"
@@ -106,10 +132,7 @@ import ThalmeshIdentity
     }
 
     @Test func aPairedScopeCannotBeStartedAgain() throws {
-        var session = try begin()
-        let approval = try approver.begin(commitmentText: session.commitmentText)
-        let shown = try session.reveal(challengeText: try approval.challengeText, now: start)
-        _ = try session.complete(bundleText: try approver.finish(approval, requestText: shown.request).bundle, now: start)
+        _ = try approver.pair(try begin(), now: start)
         #expect(throws: PairingError.alreadyPaired("scope-a")) {
             try begin()
         }

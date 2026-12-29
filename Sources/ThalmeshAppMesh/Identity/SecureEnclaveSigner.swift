@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Security
 import ThalmeshIdentity
 
 /// An identity key in the Secure Enclave. The private key never leaves the enclave; what the app stores is
@@ -10,9 +11,19 @@ import ThalmeshIdentity
 public struct SecureEnclaveSigner: IdentitySigner {
     private let privateKey: SecureEnclave.P256.Signing.PrivateKey
 
-    /// Makes a new key in the enclave.
+    /// Makes a new key in the enclave, usable after the first unlock (so the app can sign in the background) and
+    /// only on this device.
     public init() throws {
-        self.privateKey = try SecureEnclave.P256.Signing.PrivateKey()
+        var error: Unmanaged<CFError>?
+        guard let access = SecAccessControlCreateWithFlags(
+            nil,
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            [],
+            &error)
+        else {
+            throw error.map { $0.takeRetainedValue() as Error } ?? KeychainError(status: errSecParam)
+        }
+        self.privateKey = try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)
     }
 
     /// Loads a key from its stored handle.

@@ -11,4 +11,7 @@ public protocol SecretStore: Sendable {
 
     /// Removes a value. Removing a missing key is not an error.
     func delete(_ key: String) throws
+
+    /// The keys that hold a value, sorted.
+    func keys() throws -> [String]
 }

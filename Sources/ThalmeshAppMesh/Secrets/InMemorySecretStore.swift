@@ -7,8 +7,7 @@ public final class InMemorySecretStore: SecretStore, @unchecked Sendable {
 
     public init() {}
 
-    /// The keys that hold a value, sorted; lets tests check what was stored or removed.
-    public var keys: [String] {
+    public func keys() -> [String] {
         lock.withLock { values.keys.sorted() }
     }
 
