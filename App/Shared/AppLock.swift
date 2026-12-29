@@ -49,6 +49,12 @@ final class AppLock {
         }
     }
 
+    /// The Mac's own signal: SwiftUI's scene phase stays active while another app is in front, so the app feeds
+    /// `NSApplication`'s did-resign and did-become-active here as well.
+    func appActiveChanged(_ active: Bool) {
+        scenePhaseChanged(to: active ? .active : .inactive)
+    }
+
     func unlock() async -> Bool {
         guard isLocked else {
             return true
@@ -61,6 +67,7 @@ final class AppLock {
         switch await DeviceAuth.confirm(reason: "Unlock to see your chats.") {
         case .confirmed:
             failure = nil
+            passcodeNotice = nil
             isLocked = false
         case .noPasscode:
             failure = nil

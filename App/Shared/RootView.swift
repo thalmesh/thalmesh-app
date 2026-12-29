@@ -16,7 +16,7 @@ struct RootView: View {
             AppShell(model: model, gate: gate)
                 .disabled(lock.isLocked)
                 .accessibilityHidden(lock.isLocked)
-                .overlay(alignment: .top) { passcodeNotice }
+                .safeAreaInset(edge: .top, spacing: 0) { passcodeNotice }
             if lock.isLocked {
                 LockCover(message: lock.failure) { await lock.unlock() }
             } else if coversWhenInactive, scenePhase != .active {

@@ -21,7 +21,11 @@ enum DeviceAuth {
         guard let error else {
             return .unavailable("The device could not confirm you.")
         }
-        switch LAError.Code(rawValue: (error as NSError).code) {
+        let nsError = error as NSError
+        guard nsError.domain == LAErrorDomain else {
+            return .unavailable(error.localizedDescription)
+        }
+        switch LAError.Code(rawValue: nsError.code) {
         case .passcodeNotSet:
             return .noPasscode
         case .userCancel, .systemCancel, .appCancel:

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ThalmeshAppCore
 import ThalmeshAppUI
@@ -12,13 +13,25 @@ struct ThalmeshMacApp: App {
         WindowGroup {
             RootView(model: model, gate: BiometricApprovalGate(), lock: lock, coversWhenInactive: false)
                 .frame(minWidth: 480, minHeight: 360)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                    lock.appActiveChanged(false)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    lock.appActiveChanged(true)
+                }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             lock.scenePhaseChanged(to: phase)
         }
         Settings {
-            HostsSettingsView(model: model)
-                .frame(minWidth: 420, minHeight: 280)
+            Group {
+                if lock.isLocked {
+                    LockCover(message: lock.failure) { await lock.unlock() }
+                } else {
+                    HostsSettingsView(model: model)
+                }
+            }
+            .frame(minWidth: 420, minHeight: 280)
         }
     }
 }

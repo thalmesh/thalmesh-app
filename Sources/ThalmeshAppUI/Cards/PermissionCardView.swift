@@ -109,7 +109,7 @@ struct PermissionCardView: View {
     }
 
     private var finePrint: String {
-        var text = "Allowing asks for Face ID."
+        var text = "Allowing asks you to confirm it is you."
         if request.outside {
             text += " This one reaches outside \(request.asker)’s folders, so you confirm where first."
         }
