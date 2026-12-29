@@ -23,7 +23,7 @@ struct RootView: View {
                 PrivacyCover()
             }
         }
-        .environment(\.assistantImage, Image("AssistantAvatar"))
+        .environment(\.assistantImage, session.assistantImage)
         .task { await session.load() }
     }
 
