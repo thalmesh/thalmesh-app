@@ -28,7 +28,7 @@ struct HostsScreen: View {
             List {
                 Section("Connected") {
                     liveHosts(now)
-                    pairedHosts
+                    pairedHosts(now)
                     if model.hosts.isEmpty, paired.items.isEmpty {
                         Text("No hosts yet.")
                             .foregroundStyle(.secondary)
@@ -63,7 +63,7 @@ struct HostsScreen: View {
     }
 
     private func liveHosts(_ now: Date) -> some View {
-        ForEach(model.hosts.values.sorted { $0.name < $1.name }) { host in
+        ForEach(PairedHostStatus.unpaired(model, paired: paired.items)) { host in
             let state = HostStatusText.text(for: host.state, now: now)
             NavigationLink {
                 HostDetailView(name: host.name, address: host.detail, state: state)
@@ -76,14 +76,18 @@ struct HostsScreen: View {
         }
     }
 
-    private var pairedHosts: some View {
+    private func pairedHosts(_ now: Date) -> some View {
         ForEach(paired.items) { host in
+            let state = PairedHostStatus.text(host, in: model, now: now)
             NavigationLink {
-                HostDetailView(name: host.scope, address: host.address, state: host.stateText, hubCA: host.hubCAText) {
+                HostDetailView(name: host.scope, address: host.address, state: state, hubCA: host.hubCAText) {
                     await paired.remove(host)
                 }
             } label: {
-                HostRow(name: host.scope, detail: "\(host.address) · \(host.stateText)")
+                HostRow(
+                    name: host.scope,
+                    detail: "\(host.address) · \(state)",
+                    dot: PairedHostStatus.dot(host, in: model))
             }
         }
     }

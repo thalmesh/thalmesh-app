@@ -27,7 +27,7 @@ public struct HostsSettingsView: View {
         let now = Date()
         VStack(alignment: .leading, spacing: 12) {
             List {
-                ForEach(model.hosts.values.sorted { $0.name < $1.name }) { host in
+                ForEach(PairedHostStatus.unpaired(model, paired: paired.items)) { host in
                     let state = HostStatusText.text(for: host.state, now: now)
                     HostRow(
                         name: host.name,
@@ -35,8 +35,12 @@ public struct HostsSettingsView: View {
                         dot: HostStatusText.color(for: host.state))
                 }
                 ForEach(paired.items) { host in
+                    let state = PairedHostStatus.text(host, in: model, now: now)
                     HStack {
-                        HostRow(name: host.scope, detail: "\(host.address) · \(host.stateText) · \(host.hubCAText)")
+                        HostRow(
+                            name: host.scope,
+                            detail: "\(host.address) · \(state) · \(host.hubCAText)",
+                            dot: PairedHostStatus.dot(host, in: model))
                         Button("Remove") { removing = host }
                             .accessibilityLabel("Remove \(host.scope)")
                             .accessibilityIdentifier("host-remove-\(host.scope)")

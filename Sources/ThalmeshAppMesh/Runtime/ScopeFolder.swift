@@ -39,6 +39,14 @@ public struct ScopeFolder: Sendable {
         #endif
     }
 
+    /// Deletes the folder and everything in it; does nothing when it does not exist.
+    func delete() throws {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: url)
+    }
+
     /// The file `name` in the folder.
     func file(_ name: String) -> URL {
         url.appendingPathComponent(name)

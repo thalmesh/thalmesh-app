@@ -3,8 +3,8 @@ import ThalmeshAppCore
 import ThalmeshAppMesh
 import ThalmeshAppUI
 
-/// Makes the app's parts: the pairing service and the demo host. Until the Thalmesh adapter exists, paired hosts
-/// are listed but not connected; the demo host is connected when the user chose it.
+/// Makes the app's parts: the pairing service, the keeper of the paired hosts' mesh links, and the demo host. The
+/// demo host is connected when the user chose it; under UI tests there is no mesh.
 @MainActor
 enum AppBootstrap {
     /// `-uiTesting`, honoured in Debug builds only: the demo host answers fast, pairing is the demo's, and the
@@ -21,11 +21,28 @@ enum AppBootstrap {
     /// The Keychain service all the app's secrets share.
     static let keychainService = "thalmesh.app"
 
-    static func makePairing() -> any PairingService {
+    /// `beforeRemoving` hears the scope id of a host about to be removed, before its keys go.
+    static func makePairing(beforeRemoving: @escaping @Sendable (String) async -> Void) -> any PairingService {
         if isUITesting {
             return DemoPairingService()
         }
-        return MeshPairingService(store: KeychainSecretStore(service: keychainService), pictures: makePictures())
+        return MeshPairingService(
+            store: KeychainSecretStore(service: keychainService),
+            pictures: makePictures(),
+            beforeRemoving: beforeRemoving)
+    }
+
+    /// The keeper that connects every paired host to `model`; nil under UI tests, and when the folder for the
+    /// hosts' files cannot be made (the paired hosts are then listed but not connected).
+    static func makeLinks(for model: AppModel) -> MeshLinks? {
+        guard !isUITesting else {
+            return nil
+        }
+        let store = KeychainSecretStore(service: keychainService)
+        guard let factory = try? MeshRuntimeFactory(secrets: store) else {
+            return nil
+        }
+        return MeshLinks(model: model, maker: factory, scopes: { try PairedScopeStore(store: store).list() })
     }
 
     /// Where the pictures of the assistant the paired hosts offered are kept: in memory under UI tests, else in

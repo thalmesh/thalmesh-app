@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 import ThalmeshAppCore
+import ThalmeshAppMesh
 import ThalmeshAppUI
 
 /// Decides what the app shows: the shell when a host is paired or the demo was chosen before, else the first
@@ -23,7 +24,9 @@ final class AppSession {
     /// Why the paired hosts could not be read at launch (a Keychain the app may not use), for the first run screen.
     private(set) var problem: String?
     let model = AppModel(cache: MemoryLineCache())
-    let pairing = AppBootstrap.makePairing()
+    let pairing: any PairingService
+    /// Connects each paired host's mesh link; nil under UI tests.
+    private let links: MeshLinks?
     /// "Show the demo host" next to paired hosts; off after the first real pairing.
     private(set) var demoAlongside = !AppBootstrap.isUITesting
         && UserDefaults.standard.bool(forKey: AppSession.demoAlongsideKey)
@@ -34,6 +37,12 @@ final class AppSession {
     private var pictureRead: Task<Void, Never>?
     private var loadStarted = false
     private var demoHost: HostID?
+
+    init() {
+        let links = AppBootstrap.makeLinks(for: model)
+        self.links = links
+        pairing = AppBootstrap.makePairing { scope in await links?.release(scope) }
+    }
 
     func load() async {
         guard !loadStarted else {
@@ -54,6 +63,7 @@ final class AppSession {
         } catch {
             problem = error.localizedDescription
         }
+        Task { await links?.reconcile() }
         show(AppStartPolicy.atLaunch(demoChosen: demoChosen, pairedHosts: hosts))
     }
 
@@ -72,6 +82,7 @@ final class AppSession {
         }
         problem = nil
         resumesPairing = false
+        Task { await links?.reconcile() }
         let next = AppStartPolicy.afterHostsChanged(start, pairedHosts: count)
         if start == .demo, next == .paired {
             // The demo is left for good: a relaunch must not go back to it once the hosts are gone again.
@@ -83,6 +94,16 @@ final class AppSession {
             forget(Self.demoAlongsideKey)
         }
         show(next)
+    }
+
+    /// The app goes to the background: every mesh runtime sends what is waiting and closes.
+    func suspendMesh() async {
+        await links?.suspend()
+    }
+
+    /// The app is back in the foreground.
+    func resumeMesh() async {
+        await links?.resume()
     }
 
     private func forget(_ key: String) {

@@ -14,6 +14,20 @@ struct ThalmeshPhoneApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             lock.scenePhaseChanged(to: phase)
+            meshFollows(phase)
+        }
+    }
+
+    /// The mesh closes in the background, under a background task so it can finish, and opens in the foreground.
+    /// Inactive (the app switcher, a call banner) changes nothing.
+    private func meshFollows(_ phase: ScenePhase) {
+        switch phase {
+        case .background:
+            BackgroundWork.run { await session.suspendMesh() }
+        case .active:
+            Task { await session.resumeMesh() }
+        default:
+            break
         }
     }
 
