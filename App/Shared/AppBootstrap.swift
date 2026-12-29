@@ -28,7 +28,8 @@ enum AppBootstrap {
         return MeshPairingService(store: KeychainSecretStore(service: keychainService))
     }
 
-    static func connectDemo(to model: AppModel) {
+    /// Connects a demo host and returns its id, for disconnecting it again.
+    static func connectDemo(to model: AppModel) -> HostID {
         let demo = DemoHost(replyDelay: isUITesting ? .milliseconds(50) : .milliseconds(600))
         let summary = HostSummary(
             id: demo.id,
@@ -36,5 +37,6 @@ enum AppBootstrap {
             detail: "Built into the app",
             state: .online(roundTripMs: nil))
         model.connect(demo, summary: summary)
+        return demo.id
     }
 }

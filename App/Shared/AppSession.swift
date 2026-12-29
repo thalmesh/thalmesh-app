@@ -1,15 +1,19 @@
 import Foundation
 import Observation
+import SwiftUI
 import ThalmeshAppCore
 import ThalmeshAppUI
 
 /// Decides what the app shows: the shell when a host is paired or the demo was chosen before, else the first
-/// run screen (`AppStartPolicy`), at launch and when the paired hosts change. One per app, shared by its windows.
+/// run screen (`AppStartPolicy`), at launch and when the paired hosts change; and whether the demo host is
+/// connected (in the demo, or alongside paired hosts when the user turns it on). One per app, shared by its windows.
 @MainActor
 @Observable
 final class AppSession {
     /// The UserDefaults key that remembers "Look around with a demo host".
     static let demoChosenKey = "demoChosen"
+    /// The UserDefaults key of "Show the demo host" next to paired hosts.
+    static let demoAlongsideKey = "demoHostAlongside"
 
     /// Nil while the paired hosts are read at launch.
     private(set) var start: AppStart?
@@ -19,7 +23,11 @@ final class AppSession {
     private(set) var problem: String?
     let model = AppModel(cache: MemoryLineCache())
     let pairing = AppBootstrap.makePairing()
+    /// "Show the demo host" next to paired hosts; off after the first real pairing.
+    private(set) var demoAlongside = !AppBootstrap.isUITesting
+        && UserDefaults.standard.bool(forKey: AppSession.demoAlongsideKey)
     private var loadStarted = false
+    private var demoHost: HostID?
 
     func load() async {
         guard !loadStarted else {
@@ -32,15 +40,13 @@ final class AppSession {
         }
         let demoChosen = UserDefaults.standard.bool(forKey: Self.demoChosenKey)
         var hosts = 0
-        if !demoChosen {
-            do {
-                hosts = try await pairing.pairedHosts().count
-                if hosts == 0 {
-                    resumesPairing = try await pairing.pending() != nil
-                }
-            } catch {
-                problem = error.localizedDescription
+        do {
+            hosts = try await pairing.pairedHosts().count
+            if hosts == 0, !demoChosen {
+                resumesPairing = try await pairing.pending() != nil
             }
+        } catch {
+            problem = error.localizedDescription
         }
         show(AppStartPolicy.atLaunch(demoChosen: demoChosen, pairedHosts: hosts))
     }
@@ -60,13 +66,59 @@ final class AppSession {
         }
         problem = nil
         resumesPairing = false
-        show(AppStartPolicy.afterHostsChanged(start, pairedHosts: count))
+        let next = AppStartPolicy.afterHostsChanged(start, pairedHosts: count)
+        if start == .demo, next == .paired {
+            // The demo is left for good: a relaunch must not go back to it once the hosts are gone again.
+            forget(Self.demoChosenKey)
+        }
+        if next == .firstRun {
+            // Back to the start: the next first pairing hides the demo host again.
+            demoAlongside = false
+            forget(Self.demoAlongsideKey)
+        }
+        show(next)
+    }
+
+    private func forget(_ key: String) {
+        if !AppBootstrap.isUITesting {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    /// The "Show the demo host" switch for the hosts screens: only with paired hosts (in the demo it is always
+    /// there, on the first run screen there is nothing to show it next to).
+    var demoHostSetting: Binding<Bool>? {
+        guard start == .paired else {
+            return nil
+        }
+        return Binding { self.demoAlongside } set: { self.setDemoAlongside($0) }
+    }
+
+    /// "Show the demo host" next to paired hosts, remembered.
+    func setDemoAlongside(_ on: Bool) {
+        demoAlongside = on
+        if !AppBootstrap.isUITesting {
+            UserDefaults.standard.set(on, forKey: Self.demoAlongsideKey)
+        }
+        updateDemoHost()
     }
 
     private func show(_ next: AppStart) {
-        if next == .demo, start != .demo {
-            AppBootstrap.connectDemo(to: model)
-        }
         start = next
+        updateDemoHost()
+    }
+
+    /// Connects or disconnects the demo host to match `AppStartPolicy.showsDemoHost`.
+    private func updateDemoHost() {
+        guard let start else {
+            return
+        }
+        let wanted = AppStartPolicy.showsDemoHost(start, demoAlongside: demoAlongside)
+        if wanted, demoHost == nil {
+            demoHost = AppBootstrap.connectDemo(to: model)
+        } else if !wanted, let host = demoHost {
+            model.disconnect(host)
+            demoHost = nil
+        }
     }
 }

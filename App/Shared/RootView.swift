@@ -39,7 +39,12 @@ struct RootView: View {
                 onPaired: { session.hostsChanged(count: 1) },
                 onDemo: session.chooseDemo)
         case .demo, .paired:
-            AppShell(model: session.model, gate: gate, pairing: session.pairing) { count in
+            AppShell(
+                model: session.model,
+                gate: gate,
+                pairing: session.pairing,
+                demoHost: session.demoHostSetting
+            ) { count in
                 session.hostsChanged(count: count)
             }
         }
