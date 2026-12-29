@@ -8,9 +8,12 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "ThalmeshAppCore", targets: ["ThalmeshAppCore"]),
+        .library(name: "ThalmeshAppUI", targets: ["ThalmeshAppUI"]),
     ],
     targets: [
         .target(name: "ThalmeshAppCore"),
+        .target(name: "ThalmeshAppUI", dependencies: ["ThalmeshAppCore"]),
         .testTarget(name: "ThalmeshAppCoreTests", dependencies: ["ThalmeshAppCore"]),
+        .testTarget(name: "ThalmeshAppUITests", dependencies: ["ThalmeshAppUI", "ThalmeshAppCore"]),
     ]
 )

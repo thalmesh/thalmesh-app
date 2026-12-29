@@ -36,9 +36,6 @@ public final class ChatFeed {
         lines = cache.load(chat)
     }
 
-    /// Kept for screens that call it in their first pass; the kept lines are loaded when the feed is made.
-    public func showKept() {}
-
     /// The chat appears: one read of the newest page unless a read just ran. A read under way is joined.
     public func appear(using link: HostLink) async {
         await readNewestIfStale(using: link)

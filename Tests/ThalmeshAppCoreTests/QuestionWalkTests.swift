@@ -35,6 +35,14 @@ import Testing
         #expect(walk.ownText[1] == nil)
     }
 
+    @Test func turningToOwnWordsClearsThePicks() {
+        var walk = QuestionWalk(question)
+        walk.pick(1)
+        walk.clearPicks()
+        #expect(!walk.isPicked(1))
+        #expect(!walk.isAnswered)
+    }
+
     @Test func skipClearsAndReviewFollowsTheLastItem() {
         var walk = QuestionWalk(question)
         walk.pick(1)

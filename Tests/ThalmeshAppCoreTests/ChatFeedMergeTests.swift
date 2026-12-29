@@ -19,7 +19,6 @@ import Testing
         let cache = keptCache([1, 2])
         let feed = ChatFeed(chat: Lines.chat, cache: cache)
         feed.receive(Lines.served(3, minute: 3))
-        feed.showKept()
         #expect(ids(feed) == ["l1", "l2", "l3"])
         #expect(cache.load(Lines.chat).count == 3)
     }
