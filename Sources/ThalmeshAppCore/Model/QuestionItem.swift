@@ -1,5 +1,5 @@
 /// One item of a question, with its options. The user may always write an own answer instead.
-public struct QuestionItem: Hashable, Sendable, Identifiable {
+public struct QuestionItem: Hashable, Sendable, Identifiable, Codable {
     /// Its number in the question, from 1.
     public let n: Int
     /// A short heading, may be empty.

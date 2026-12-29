@@ -2,10 +2,14 @@ import Foundation
 import ThalmeshAppCore
 import ThalmeshMessaging
 
-/// What arrives from the mesh. A message that does not parse, or of a kind the app does not show, is dropped;
-/// only its kind is logged, never its content.
+/// What arrives from the mesh. A message that does not parse, of a kind the app does not show, or marked as
+/// test traffic is dropped; only its kind is logged, never its content.
 extension MeshHostLink {
     func receive(_ body: TMBody) {
+        guard !body.test else {
+            Self.log.debug("ignored test traffic of kind \(body.kind, privacy: .public)")
+            return
+        }
         do {
             switch body.kind {
             case TMKinds.stateSnapshot:
@@ -33,17 +37,21 @@ extension MeshHostLink {
     }
 
     /// A node's full tab list replaces its chats; a heartbeat, or a list the scope withholds, changes nothing.
-    /// The open cards of a chat that went away are settled.
+    /// The node's open cards on chats not in the list are settled, and the lines of chats that went away dropped.
     private func apply(_ snapshot: TMAppStateSnapshot, from node: String) {
         guard !node.isEmpty, !snapshot.heartbeat, !(snapshot.tabs.isEmpty && snapshot.hasTabCount) else {
             return
         }
         let rows = snapshot.tabs.filter { !$0.id.isEmpty }.map { MeshMapping.summary($0, host: id, node: node) }
         let kept = Set(rows.map(\.id))
-        let gone = (chatsByNode[node] ?? []).map(\.id).filter { !kept.contains($0) }
-        chatsByNode[node] = rows.isEmpty ? nil : rows
-        for chat in gone {
-            settleAll(in: chat)
+        let gone = (known.chatsByNode[node] ?? []).map(\.id).filter { !kept.contains($0) }
+        known.chatsByNode[node] = rows.isEmpty ? nil : rows
+        gone.forEach { known.history.drop($0) }
+        let unlisted = known.cards.chats.filter { MeshMapping.address(of: $0)?.node == node && !kept.contains($0) }
+        for chat in unlisted {
+            for cardID in known.cards.ids(in: chat) where known.cards.settle(cardID, in: chat) {
+                emit(.settled(id: cardID, chat: chat))
+            }
         }
         emit(.chats(chats))
     }
@@ -56,37 +64,27 @@ extension MeshHostLink {
         let chat = MeshMapping.chat(host: id, node: node, tab: opened.tab)
         if opened.hasGrant && opened.grant.may {
             let request = MeshMapping.permission(opened, chat: chat)
-            permissions[request.id] = request
+            known.cards.open(request)
             emit(.permissionOpened(request))
         } else {
-            let question = MeshMapping.question(opened, chat: chat)
-            questions[question.id] = question
-            emit(.questionOpened(question))
+            let open = MeshMapping.question(opened, chat: chat)
+            known.cards.open(open)
+            emit(.questionOpened(open.question))
         }
         emit(.chats(chats))
     }
 
+    /// Settles the card of the sending node's tab; another node's card of the same id stays.
     private func settle(_ settled: TMAppQuestionSettled, from node: String) {
-        let id = settled.toolUseID
-        guard let chat = questions[id]?.chat ?? permissions[id]?.chat,
-              chat == MeshMapping.chat(host: self.id, node: node, tab: settled.tab)
-        else {
+        guard !node.isEmpty, !settled.tab.isEmpty else {
             return
         }
-        questions[id] = nil
-        permissions[id] = nil
-        emit(.settled(id: id, chat: chat))
-        emit(.chats(chats))
-    }
-
-    private func settleAll(in chat: ChatID) {
-        let ids = questions.values.filter { $0.chat == chat }.map(\.id)
-            + permissions.values.filter { $0.chat == chat }.map(\.id)
-        for id in ids {
-            questions[id] = nil
-            permissions[id] = nil
-            emit(.settled(id: id, chat: chat))
+        let chat = MeshMapping.chat(host: id, node: node, tab: settled.tab)
+        guard known.cards.settle(settled.toolUseID, in: chat) else {
+            return
         }
+        emit(.settled(id: settled.toolUseID, chat: chat))
+        emit(.chats(chats))
     }
 
     /// A direct message from a tab becomes a line in that tab's chat.
@@ -96,6 +94,9 @@ extension MeshHostLink {
             return
         }
         let chat = MeshMapping.chat(host: id, node: body.node, tab: body.from.tab)
-        emit(.line(record(MeshMapping.line(dm, body: body, chat: chat))))
+        let line = MeshMapping.line(dm, body: body, chat: chat)
+        if record(line) {
+            emit(.line(line))
+        }
     }
 }

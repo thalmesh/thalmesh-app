@@ -40,14 +40,17 @@ struct MeshLinkFixture {
         })
     }
 
-    func question(from node: String, tab: String, id: String, grant: TMAppGrantPreview? = nil) throws {
+    /// A question with one item, or with its text withheld and `count` items.
+    func question(
+        from node: String, tab: String, id: String, grant: TMAppGrantPreview? = nil, withheld count: Int32? = nil
+    ) throws {
         try push(TMKinds.questionOpened, from: node, TMAppQuestionOpened.with {
             $0.tab = tab
             $0.name = "Juniper"
             $0.toolUseID = id
             $0.atUnixMs = 1_700_000_000_000
-            $0.count = 1
-            $0.questions = [TMAppQuestionItem.with {
+            $0.count = count ?? 1
+            $0.questions = count != nil ? [] : [TMAppQuestionItem.with {
                 $0.n = 1
                 $0.question = "Ship it?"
                 $0.options = [TMAppQuestionOption.with { $0.n = 1; $0.label = "Yes" }]
@@ -57,6 +60,12 @@ struct MeshLinkFixture {
             }
         })
     }
+}
+
+extension HostEvent {
+    var isChats: Bool { if case .chats = self { true } else { false } }
+    var isSettled: Bool { if case .settled = self { true } else { false } }
+    var isLine: Bool { if case .line = self { true } else { false } }
 }
 
 /// The next event that matches, skipping the others; nil when the stream ended.

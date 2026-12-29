@@ -33,12 +33,18 @@ import ThalmeshMessaging
         #expect(sent.map(\.body.originID) == [line.id.rawValue, line.id.rawValue])
         let body = try #require(sent.last?.body)
         #expect(body.kind == TMKinds.tabSay)
-        #expect(body.lane == "app")
+        #expect(body.lane == MeshMapping.lane(node: "node-b", tab: "t1"))
         let say = try TMAppTabSay(serializedBytes: body.payload)
         #expect(say.tabID == "t1")
         #expect(say.text == "Go ahead")
         let page = try await fixture.link.lines(in: line.chat, before: nil, limit: 5)
         #expect(page.lines.map(\.delivery) == [.sent])
+    }
+
+    @Test func eachChatHasItsOwnValidLane() {
+        let lanes = [("node-b", "t1"), ("node-c", "t1"), ("node-b", "t2")].map { MeshMapping.lane(node: $0.0, tab: $0.1) }
+        #expect(Set(lanes).count == 3)
+        #expect(lanes.allSatisfy { $0.count <= 32 && $0.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) != nil })
     }
 
     @MainActor @Test func anOutboxRefusalFailsTheLine() async throws {

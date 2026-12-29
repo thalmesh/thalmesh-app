@@ -8,37 +8,49 @@ import ThalmeshMessaging
 /// lines go out as `tab.say` to the tab's node.
 ///
 /// Answering questions and deciding permissions is not in the mesh's catalogue yet: both return a notice and
-/// send nothing. No kind serves older lines, so `lines` pages through what arrived since the link started;
-/// the app's line cache keeps the rest.
+/// send nothing. No kind serves older lines, so `lines` pages through what the link has seen (see
+/// `MeshHistory.cap`); the app's line cache keeps the rest. `saved()` hands out what the link knows, and a new
+/// link started from it shows the same chats, cards and lines before the next snapshot comes.
 public actor MeshHostLink: HostLink {
     /// What answer and decide say while the catalogue has no kind for them.
     public static let answerNotice = "Answering from the app is not available for this host yet."
-    /// The lane the app's own messages go on: ordered, so a tab gets the user's lines in the order written.
-    static let lane = "app"
     static let log = Logger(subsystem: "thalmesh-app", category: "mesh-link")
 
     public nonisolated let id: HostID
     let session: any MeshSession
     var state: HostState = .connecting
-    /// Each node's chats, in the order of its last snapshot.
-    var chatsByNode: [String: [ChatSummary]] = [:]
-    var questions: [String: Question] = [:]
-    var permissions: [String: PermissionRequest] = [:]
-    var history: [ChatID: [ChatLine]] = [:]
+    var known: MeshLinkState
     /// The ids of lines the outbox took; sending one again changes nothing.
-    var accepted: Set<LineID> = []
+    var accepted: Set<LineID>
     private var listeners: [UUID: AsyncStream<HostEvent>.Continuation] = [:]
     private var pumps: [Task<Void, Never>] = []
     private var started = false
+    private var stopped = false
 
-    /// A link for `scope` over `session`; it listens from the first `events()` on. The host id is the scope id.
-    public init(session: any MeshSession, scope: PairedScope) {
+    /// A link for `scope` over `session`, knowing what `restoring` holds; it listens from the first `events()`
+    /// on. The host id is the scope id.
+    public init(session: any MeshSession, scope: PairedScope, restoring: MeshLinkState = MeshLinkState()) {
         self.id = HostID(scope.scope)
         self.session = session
+        self.known = restoring
+        self.accepted = restoring.history.ownIDs
+    }
+
+    deinit {
+        pumps.forEach { $0.cancel() }
+    }
+
+    /// What the link knows now, to save and to start a later link from.
+    public func saved() -> MeshLinkState {
+        known
     }
 
     public func events() -> AsyncStream<HostEvent> {
         let (stream, continuation) = AsyncStream.makeStream(of: HostEvent.self)
+        guard !stopped else {
+            continuation.finish()
+            return stream
+        }
         let key = UUID()
         attach(key, continuation)
         continuation.onTermination = { [weak self] _ in
@@ -48,8 +60,9 @@ public actor MeshHostLink: HostLink {
         return stream
     }
 
-    /// Stops listening to the session and ends every event stream.
+    /// Stops listening to the session for good and ends every event stream; later streams end at once.
     public func stop() {
+        stopped = true
         pumps.forEach { $0.cancel() }
         pumps = []
         listeners.values.forEach { $0.finish() }
@@ -57,16 +70,7 @@ public actor MeshHostLink: HostLink {
     }
 
     public func lines(in chat: ChatID, before: LineID?, limit: Int) async throws -> LinePage {
-        let all = history[chat] ?? []
-        var end = all.count
-        if let before {
-            guard let index = all.firstIndex(where: { $0.id == before }) else {
-                return LinePage(lines: [], hasOlder: false)
-            }
-            end = index
-        }
-        let start = max(0, end - max(limit, 1))
-        return LinePage(lines: Array(all[start..<end]), hasOlder: start > 0)
+        known.history.page(chat, before: before, limit: limit)
     }
 
     public func send(_ line: OutgoingLine) async throws {
@@ -76,7 +80,7 @@ public actor MeshHostLink: HostLink {
         guard let address = MeshMapping.address(of: line.chat), chats.contains(where: { $0.id == line.chat }) else {
             throw SendError.refused("This chat has ended.")
         }
-        let body = try Self.tabSay(line, tab: address.tab)
+        let body = try MeshMapping.tabSay(line, node: address.node, tab: address.tab)
         switch await session.send(body, to: address.node) {
         case .accepted:
             accepted.insert(line.id)
@@ -96,14 +100,9 @@ public actor MeshHostLink: HostLink {
 
     /// Every node's chats, nodes in name order, with what each waits for.
     var chats: [ChatSummary] {
-        chatsByNode.keys.sorted().flatMap { chatsByNode[$0] ?? [] }.map { chat in
+        known.chatsByNode.keys.sorted().flatMap { known.chatsByNode[$0] ?? [] }.map { chat in
             var chat = chat
-            let open = questions.values.filter { $0.chat == chat.id }
-            if permissions.values.contains(where: { $0.chat == chat.id }) {
-                chat.waiting = .permission
-            } else if !open.isEmpty {
-                chat.waiting = .question(count: open.reduce(0) { $0 + $1.items.count })
-            }
+            chat.waiting = known.cards.waiting(in: chat.id)
             return chat
         }
     }
@@ -114,44 +113,20 @@ public actor MeshHostLink: HostLink {
         }
     }
 
-    /// Keeps a line for `lines` (a known id is replaced) and returns it.
+    /// Keeps a line for `lines`; returns whether it was kept (a node's line never replaces the user's).
     @discardableResult
-    func record(_ line: ChatLine) -> ChatLine {
-        var lines = history[line.chat] ?? []
-        if let index = lines.firstIndex(where: { $0.id == line.id }) {
-            lines[index] = line
-        } else {
-            lines.append(line)
-        }
-        history[line.chat] = lines
-        return line
-    }
-
-    /// The `tab.say` body for a line. Its origin id is the line id, the same on every try.
-    static func tabSay(_ line: OutgoingLine, tab: String) throws -> TMBody {
-        let say = TMAppTabSay.with {
-            $0.tabID = tab
-            $0.text = line.text
-        }
-        let payload = try say.serializedData()
-        return TMBody.with {
-            $0.kind = TMKinds.tabSay
-            $0.lane = lane
-            $0.messageClass = .request
-            $0.payload = payload
-            $0.originID = line.id.rawValue
-            $0.originSentAtUnixMs = Int64(line.writtenAt.timeIntervalSince1970 * 1000)
-        }
+    func record(_ line: ChatLine) -> Bool {
+        known.history.record(line)
     }
 
     private func attach(_ key: UUID, _ continuation: AsyncStream<HostEvent>.Continuation) {
         listeners[key] = continuation
         continuation.yield(.state(state))
         continuation.yield(.chats(chats))
-        for question in questions.values.sorted(by: { $0.openedAt < $1.openedAt }) {
+        for question in known.cards.openQuestions {
             continuation.yield(.questionOpened(question))
         }
-        for request in permissions.values.sorted(by: { $0.openedAt < $1.openedAt }) {
+        for request in known.cards.openPermissions {
             continuation.yield(.permissionOpened(request))
         }
     }
@@ -160,7 +135,7 @@ public actor MeshHostLink: HostLink {
         listeners[key] = nil
     }
 
-    /// Starts listening once: the session's streams are taken a single time, also after `stop()`.
+    /// Starts listening once: the session's streams are taken a single time.
     private func startPumps() {
         guard !started else {
             return

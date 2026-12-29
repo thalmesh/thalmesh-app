@@ -1,7 +1,7 @@
 import Foundation
 
 /// An open question from an agent: one or more items, answered together.
-public struct Question: Hashable, Sendable, Identifiable {
+public struct Question: Hashable, Sendable, Identifiable, Codable {
     public let id: String
     public let chat: ChatID
     /// The agent's name.

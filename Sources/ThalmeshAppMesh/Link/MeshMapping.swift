@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import ThalmeshAppCore
 import ThalmeshMessaging
@@ -32,8 +33,8 @@ enum MeshMapping {
     }
 
     /// The question card for an opened question. A question whose text the scope withholds gets one item that
-    /// says so.
-    static func question(_ opened: TMAppQuestionOpened, chat: ChatID) -> Question {
+    /// says so, and waits on the host's count of items.
+    static func question(_ opened: TMAppQuestionOpened, chat: ChatID) -> OpenQuestion {
         var items = opened.questions.map { item in
             QuestionItem(
                 n: Int(item.n),
@@ -42,15 +43,17 @@ enum MeshMapping {
                 multiSelect: item.multiSelect,
                 options: item.options.map { QuestionOption(n: Int($0.n), label: $0.label, detail: $0.description_p) })
         }
+        let waiting = items.isEmpty ? max(Int(opened.count), 1) : items.count
         if items.isEmpty {
             items = [QuestionItem(n: 1, text: "The question's text is kept on the host.", options: [])]
         }
-        return Question(
+        let question = Question(
             id: opened.toolUseID,
             chat: chat,
             asker: opened.name,
             items: items,
             openedAt: date(opened.atUnixMs) ?? Date())
+        return OpenQuestion(question: question, waiting: waiting)
     }
 
     /// The permission card for a question that may grant: what the grants reach and where. The catalogue has
@@ -69,11 +72,14 @@ enum MeshMapping {
             place: places.joined(separator: ", "),
             outside: opened.grant.options.contains { $0.outside || $0.grants.contains(where: \.outside) },
             choices: [.once],
-            openedAt: date(opened.atUnixMs) ?? Date())
+            openedAt: date(opened.atUnixMs) ?? Date(),
+            unavailableReason: MeshHostLink.answerNotice)
     }
 
     /// A direct message as an assistant line. Its id is the message it updates, else the sender's own id,
-    /// else the envelope id, so an update replaces the line it updates.
+    /// else the envelope id, so an update replaces the line it updates. ("The DM this one updates" is all the
+    /// catalogue says of `of`; it is taken to be that DM's id.) Every id starts with "dm:", so it never names
+    /// one of the user's lines.
     static func line(_ dm: TMAppDmSend, body: TMBody, chat: ChatID) -> ChatLine {
         let id: String
         if !dm.of.isEmpty {
@@ -84,7 +90,31 @@ enum MeshMapping {
             id = body.envelopeID.map { String(format: "%02x", $0) }.joined()
         }
         let at = body.originSentAtUnixMs > 0 ? body.originSentAtUnixMs : body.sentAtUnixMs
-        return ChatLine(id: LineID(id), chat: chat, author: .them, text: dm.text, at: date(at) ?? Date())
+        return ChatLine(id: LineID("dm:" + id), chat: chat, author: .them, text: dm.text, at: date(at) ?? Date())
+    }
+
+    /// The `tab.say` body for a line, on the lane of its chat. Its origin id is the line id, the same on every try.
+    static func tabSay(_ line: OutgoingLine, node: String, tab: String) throws -> TMBody {
+        let say = TMAppTabSay.with {
+            $0.tabID = tab
+            $0.text = line.text
+        }
+        let payload = try say.serializedData()
+        return TMBody.with {
+            $0.kind = TMKinds.tabSay
+            $0.lane = lane(node: node, tab: tab)
+            $0.messageClass = .request
+            $0.payload = payload
+            $0.originID = line.id.rawValue
+            $0.originSentAtUnixMs = Int64(line.writtenAt.timeIntervalSince1970 * 1000)
+        }
+    }
+
+    /// One ordered lane per chat, so a tab gets the user's lines in order and a gap toward one tab never holds
+    /// up another. Lane names are short lowercase tokens, so the chat is hashed: "app-" and 28 hex digits.
+    static func lane(node: String, tab: String) -> String {
+        let digest = SHA256.hash(data: Data((node + "/" + tab).utf8))
+        return "app-" + digest.map { String(format: "%02x", $0) }.joined().prefix(28)
     }
 
     static func hostState(_ state: MeshSessionState) -> HostState {

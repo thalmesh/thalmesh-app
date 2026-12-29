@@ -1,7 +1,7 @@
 import Foundation
 
 /// An agent asks for a permission: what it wants to do, where, and for how long the user may allow it.
-public struct PermissionRequest: Hashable, Sendable, Identifiable {
+public struct PermissionRequest: Hashable, Sendable, Identifiable, Codable {
     public let id: String
     public let chat: ChatID
     public var asker: String
@@ -16,6 +16,9 @@ public struct PermissionRequest: Hashable, Sendable, Identifiable {
     /// The lengths the user may allow, shortest first. Deny is always offered.
     public var choices: [PermissionLength]
     public var openedAt: Date
+    /// Set when this device cannot decide it at all (the host takes no decisions from the app yet): the card
+    /// shows this sentence instead of its buttons.
+    public var unavailableReason: String?
 
     public init(
         id: String,
@@ -26,7 +29,8 @@ public struct PermissionRequest: Hashable, Sendable, Identifiable {
         place: String,
         outside: Bool,
         choices: [PermissionLength],
-        openedAt: Date
+        openedAt: Date,
+        unavailableReason: String? = nil
     ) {
         self.id = id
         self.chat = chat
@@ -37,5 +41,6 @@ public struct PermissionRequest: Hashable, Sendable, Identifiable {
         self.outside = outside
         self.choices = choices
         self.openedAt = openedAt
+        self.unavailableReason = unavailableReason
     }
 }

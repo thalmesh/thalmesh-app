@@ -1,5 +1,6 @@
 /// Answering questions and permission requests. A card goes away when the host took the answer; when the host
 /// refuses (it was answered elsewhere, or withdrawn) it goes away too and the reason is returned for a notice.
+/// When the host cannot take answers at all (`SendError.unavailable`) the card stays and the reason is returned.
 extension AppModel {
     /// Sends an answer. Returns nil when the host took it, else a sentence for the user.
     public func answer(_ answer: QuestionAnswer) async -> String? {

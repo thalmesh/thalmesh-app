@@ -1,5 +1,5 @@
 /// One option of a question item.
-public struct QuestionOption: Hashable, Sendable, Identifiable {
+public struct QuestionOption: Hashable, Sendable, Identifiable, Codable {
     /// Its number in the item, from 1.
     public let n: Int
     public var label: String
