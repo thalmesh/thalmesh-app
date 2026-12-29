@@ -6,7 +6,9 @@ struct PermissionPlace: Equatable {
     let value: String
 
     init(_ place: String) {
-        if let separator = place.range(of: ": ") {
+        // A path can hold ": " too ("~/notes: draft.md"); only plain words count as a prefix.
+        if let separator = place.range(of: ": "),
+           !place[..<separator.lowerBound].contains(where: { $0 == "/" || $0 == "~" || $0 == "." }) {
             prefix = String(place[..<separator.lowerBound]) + ":"
             value = String(place[separator.upperBound...])
         } else {
