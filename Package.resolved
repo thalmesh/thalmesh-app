@@ -1,0 +1,130 @@
+{
+  "originHash" : "e4a1b471004743f2137b80263073563aa7b356b64b5012dd28fc102c535f3a85",
+  "pins" : [
+    {
+      "identity" : "base32",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Jarema/Base32",
+      "state" : {
+        "revision" : "7f723a2e55f1c76e7c79263aebf89dbfcd58e77d",
+        "version" : "0.10.2"
+      }
+    },
+    {
+      "identity" : "nats.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nats-io/nats.swift.git",
+      "state" : {
+        "revision" : "1a1fb052890fdb771a477cfa0b4c9290e3dd272f",
+        "version" : "0.5.0"
+      }
+    },
+    {
+      "identity" : "nkeys.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nats-io/nkeys.swift.git",
+      "state" : {
+        "revision" : "88a1778b06b5631506ca90ebb593df0431c8a9f3",
+        "version" : "0.2.0"
+      }
+    },
+    {
+      "identity" : "swift-atomics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-atomics.git",
+      "state" : {
+        "revision" : "0442cb5a3f98ab802acb777929fdb446bda11a34",
+        "version" : "1.3.1"
+      }
+    },
+    {
+      "identity" : "swift-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-collections.git",
+      "state" : {
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
+      }
+    },
+    {
+      "identity" : "swift-log",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-log.git",
+      "state" : {
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
+      }
+    },
+    {
+      "identity" : "swift-nio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-nio.git",
+      "state" : {
+        "revision" : "ba59188d8fe2b3ae302e70d8836c62a0d50fc38d",
+        "version" : "2.106.1"
+      }
+    },
+    {
+      "identity" : "swift-nio-ssl",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-nio-ssl.git",
+      "state" : {
+        "revision" : "9a4d939cb1e6870fcf16a0d447e243b0aaf9aa60",
+        "version" : "2.39.1"
+      }
+    },
+    {
+      "identity" : "swift-nuid",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Jarema/swift-nuid.git",
+      "state" : {
+        "revision" : "d9072de7548b934d198ec40a89adae4f2fbd8c48",
+        "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "swift-protobuf",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-protobuf.git",
+      "state" : {
+        "revision" : "d872f9c7082449ce9319f7c427afc411422be4de",
+        "version" : "1.44.0"
+      }
+    },
+    {
+      "identity" : "swift-sodium",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jedisct1/swift-sodium.git",
+      "state" : {
+        "revision" : "19d6edbb70bce36891993518cd399a043153007a",
+        "version" : "0.12.0"
+      }
+    },
+    {
+      "identity" : "swift-system",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-system.git",
+      "state" : {
+        "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
+        "version" : "1.9.1"
+      }
+    },
+    {
+      "identity" : "thalmesh",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/thalmesh/thalmesh.git",
+      "state" : {
+        "revision" : "d6ca94db30b4bca007f2c2470006c6dd0829e1f5"
+      }
+    },
+    {
+      "identity" : "thalmesh-messaging",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/thalmesh/thalmesh-messaging.git",
+      "state" : {
+        "revision" : "478e8d4091c8650ff549bedd69569760ab22a63f"
+      }
+    }
+  ],
+  "version" : 3
+}
