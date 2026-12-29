@@ -100,6 +100,7 @@ struct QuestionCardView: View {
                 Button("Send", action: send)
                     .buttonStyle(CardButtonStyle(kind: .primary))
                     .disabled(walk.answer == nil || sending)
+                    .accessibilityIdentifier("answer-send")
             }
         } else {
             HStack(spacing: 8) {

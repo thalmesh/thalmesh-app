@@ -1,0 +1,4 @@
+// Copy this file to App/Signing.local.xcconfig (one level up, ignored by git) and fill in your own values.
+// Base.xcconfig includes that file last, so what you set here wins.
+DEVELOPMENT_TEAM = YOURTEAMID
+APP_ID_PREFIX = com.yourcompany

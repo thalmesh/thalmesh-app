@@ -25,9 +25,21 @@ swift test
 
 Needs Xcode 16 or later (Swift 6 tools). The core builds for macOS 14 and iOS 17.
 
+## Run the app
+
+```sh
+scripts/ios-build.sh            # iPhone app for the simulator, unsigned
+scripts/ios-test.sh [TestName]  # UI tests on the iPhone 17 simulator, headless
+scripts/mac-build.sh            # Mac app, unsigned
+```
+
+Open `App/ThalmeshApp.xcodeproj` in Xcode to run it. The app connects a demo host built into it; launch it with
+`-uiTesting` for the fast, unlocked variant the UI tests use.
+
 ## Signing
 
-Nothing in this repository signs: team ids, bundle ids of a deployment and hosts come from a private file of
+Copy `App/Config/Signing.local.xcconfig.example` to `App/Signing.local.xcconfig` for your team and bundle id
+prefix. Nothing in this repository signs: team ids, bundle ids of a deployment and hosts come from a private file of
 the person who builds a release, never from here.
 
 ## License
