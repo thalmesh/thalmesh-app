@@ -43,6 +43,13 @@ public struct QuestionWalk: Hashable, Sendable {
         picks[item.n] = chosen.isEmpty ? nil : chosen.sorted()
     }
 
+    /// Drops the picks of the current item, as when the user turns to writing their own answer.
+    public mutating func clearPicks() {
+        if let item = current {
+            picks[item.n] = nil
+        }
+    }
+
     /// The user's own answer to the current item instead of an option; empty clears it.
     public mutating func write(_ text: String) {
         guard let item = current else {

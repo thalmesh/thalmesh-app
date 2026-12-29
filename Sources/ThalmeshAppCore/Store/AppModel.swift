@@ -12,7 +12,8 @@ public final class AppModel {
 
     private var links: [HostID: HostLink] = [:]
     private var chatsByHost: [HostID: [ChatSummary]] = [:]
-    private var feeds: [ChatID: ChatFeed] = [:]
+    /// Not observed: asking for a feed from a view's body must not make that view depend on the table.
+    @ObservationIgnored private var feeds: [ChatID: ChatFeed] = [:]
     private var listeners: [HostID: Task<Void, Never>] = [:]
     private let cache: LineCache
     private let now: @Sendable () -> Date

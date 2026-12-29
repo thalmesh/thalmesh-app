@@ -69,4 +69,17 @@ import Testing
         let moved11 = keeper.landed(atEnd: false)
         #expect(!moved11)
     }
+
+    @Test func theJumpButtonStaysWhileTheUserDrags() {
+        var keeper = ChatScrollKeeper()
+        #expect(!keeper.showsJumpButton(atEnd: false))  // following: never
+        keeper.scrollBegan()
+        keeper.scrollEnded(atEnd: false)
+        #expect(keeper.showsJumpButton(atEnd: false))
+        keeper.scrollBegan()
+        #expect(keeper.mode == .scrolling)
+        #expect(keeper.showsJumpButton(atEnd: false))
+        keeper.scrollEnded(atEnd: true)
+        #expect(!keeper.showsJumpButton(atEnd: true))
+    }
 }

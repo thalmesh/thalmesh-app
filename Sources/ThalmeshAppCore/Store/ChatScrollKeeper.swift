@@ -46,6 +46,12 @@ public struct ChatScrollKeeper: Hashable, Sendable {
         }
     }
 
+    /// Whether the jump-down button shows: the user is not following the end and either missed lines or is
+    /// not at the end. It stays while they drag (`.scrolling`), so it does not flicker.
+    public func showsJumpButton(atEnd: Bool) -> Bool {
+        mode != .following && (missed > 0 || !atEnd)
+    }
+
     /// The user sent a line: their own words always bring the end into view.
     public mutating func userSent() -> Bool {
         jumpToEnd()
