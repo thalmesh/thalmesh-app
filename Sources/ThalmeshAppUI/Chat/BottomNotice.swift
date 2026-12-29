@@ -6,11 +6,13 @@ struct BottomNotice: Equatable {
     let text: String
     /// The id of the card it was raised for, if any.
     let card: String?
+    /// The cards open in the chat when it was raised: one of them coming up next is not news.
+    var known: Set<String> = []
 
-    /// What is left of this notice when the open card changes: a card that is new (not the one the notice was
-    /// raised for) takes it away; no card leaves it, since a refusal settles its own card.
+    /// What is left of this notice when the open card changes: a card that opened after the notice was raised
+    /// takes it away; no card, the card it was raised for, or a card that was already waiting leaves it.
     func afterCardChange(to cardID: String?) -> BottomNotice? {
-        guard let cardID, cardID != card else {
+        guard let cardID, cardID != card, !known.contains(cardID) else {
             return self
         }
         return nil

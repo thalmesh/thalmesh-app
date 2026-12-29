@@ -28,4 +28,10 @@ import Testing
         #expect(plain.prefix.isEmpty)
         #expect(plain.value == "~/work")
     }
+
+    @Test func aCardThatWasAlreadyWaitingLeavesTheNotice() {
+        let notice = BottomNotice(text: "Answered elsewhere.", card: "p-1", known: ["q-2"])
+        #expect(notice.afterCardChange(to: "q-2") == notice)
+        #expect(notice.afterCardChange(to: "q-3") == nil)
+    }
 }

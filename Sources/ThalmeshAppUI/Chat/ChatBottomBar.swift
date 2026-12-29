@@ -45,6 +45,11 @@ struct ChatBottomBar: View {
         .onChange(of: model.questions[chat] ?? []) { _, open in
             walks.keep(open)
         }
+        .onChange(of: model.link(for: chat) != nil) { _, connected in
+            if connected && notice?.text == BottomNotice.notConnected {
+                notice = nil
+            }
+        }
         .onChange(of: notice) { _, new in
             if let new {
                 AccessibilityNotification.Announcement(new.text).post()
@@ -60,7 +65,7 @@ struct ChatBottomBar: View {
                 model: model,
                 gate: gate,
                 maxHeight: maxCardHeight
-            ) { notice = BottomNotice(text: $0, card: card.id) }
+            ) { raise($0, for: card.id) }
         case .question(let question):
             QuestionCardView(
                 question: question,
@@ -69,8 +74,14 @@ struct ChatBottomBar: View {
                     get: { walks.walk(for: question) },
                     set: { walks.store($0) }),
                 maxHeight: maxCardHeight
-            ) { notice = BottomNotice(text: $0, card: card.id) }
+            ) { raise($0, for: card.id) }
         }
+    }
+
+    /// Raises a notice for a card; the cards still open now are not news when they come up.
+    private func raise(_ text: String, for card: String) {
+        let open = (model.permissions[chat] ?? []).map(\.id) + (model.questions[chat] ?? []).map(\.id)
+        notice = BottomNotice(text: text, card: card, known: Set(open))
     }
 
     private func send(_ text: String) -> Bool {

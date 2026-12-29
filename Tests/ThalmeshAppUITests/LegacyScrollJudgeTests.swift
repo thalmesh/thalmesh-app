@@ -67,4 +67,21 @@ import Testing
         #expect(!verdict.userMoved)
         #expect(!verdict.resized)
     }
+
+    @Test func anAppMoveThatMovedNothingDoesNotSwallowTheUsersFlick() {
+        var judge = settled()
+        judge.appMoved()
+        // The app's scroll to the end moved nothing; the user's flick lands away from the end.
+        let verdict = judge.judge(reading(end: 900))
+        #expect(verdict.userMoved)
+        #expect(!verdict.atEnd)
+    }
+
+    @Test func anAppMoveToTheEndIsTheApps() {
+        var judge = settled()
+        judge.appMoved()
+        let verdict = judge.judge(reading(end: 600))
+        #expect(verdict.atEnd)
+        #expect(!verdict.userMoved)
+    }
 }
