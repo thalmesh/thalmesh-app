@@ -18,7 +18,7 @@ import ThalmeshMessaging
 
     @Test func aLinkStartedFromTheSavedStateHasTheChatsCardsAndLines() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.question(from: "node-b", tab: "t1", id: "q-1")
         try dm("Build is green.")
         _ = await next(&events, where: \.isLine)
@@ -35,7 +35,7 @@ import ThalmeshMessaging
             Issue.record("no snapshot")
             return
         }
-        #expect(chats.map(\.title) == ["Juniper"])
+        #expect(chats.map(\.title) == ["Linden"])
         #expect(chats.first?.waiting == .question(count: 1))
         #expect(question.id == "q-1")
         let chat = fixture.chat("node-b", "t1")
@@ -58,7 +58,7 @@ import ThalmeshMessaging
 
     @Test func anUpdateReplacesTheDirectMessageButNeverTheUsersLine() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         _ = await nextChats(&events)
         _ = await nextChats(&events)
         let mine = OutgoingLine(chat: fixture.chat("node-b", "t1"), text: "Mine")
@@ -83,8 +83,8 @@ import ThalmeshMessaging
             payload: try TMAppStateSnapshot.with { $0.tabs = [TMAppSnapshotTab.with { $0.id = "t" }] }.serializedData())
         body.test = true
         fixture.session.push(body)
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
-        #expect(await nextChats(&events)?.map(\.title) == ["Juniper"])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
+        #expect(await nextChats(&events)?.map(\.title) == ["Linden"])
     }
 
     @Test func historyIsCappedAndDroppedWithItsChat() {

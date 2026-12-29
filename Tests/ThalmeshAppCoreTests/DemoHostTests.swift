@@ -3,24 +3,24 @@ import Testing
 @testable import ThalmeshAppCore
 
 @Suite struct DemoHostTests {
-    let juniper = ChatID(host: HostID("demo"), session: "juniper")
+    let linden = ChatID(host: HostID("demo"), session: "linden")
 
     @Test func pagesNewestFirstWithOlderFlag() async throws {
         let host = DemoHost(replyDelay: .milliseconds(1))
-        let newest = try await host.lines(in: juniper, before: nil, limit: 2)
-        #expect(newest.lines.map(\.id.rawValue) == ["juniper-2", "juniper-3"])
+        let newest = try await host.lines(in: linden, before: nil, limit: 2)
+        #expect(newest.lines.map(\.id.rawValue) == ["linden-2", "linden-3"])
         #expect(newest.hasOlder)
-        let older = try await host.lines(in: juniper, before: newest.lines.first?.id, limit: 2)
-        #expect(older.lines.map(\.id.rawValue) == ["juniper-1"])
+        let older = try await host.lines(in: linden, before: newest.lines.first?.id, limit: 2)
+        #expect(older.lines.map(\.id.rawValue) == ["linden-1"])
         #expect(!older.hasOlder)
     }
 
     @Test func anUnknownCursorGivesAnEmptyPage() async throws {
         let host = DemoHost(replyDelay: .milliseconds(1))
-        let page = try await host.lines(in: juniper, before: LineID("gone"), limit: 5)
+        let page = try await host.lines(in: linden, before: LineID("gone"), limit: 5)
         #expect(page.lines.isEmpty)
         #expect(!page.hasOlder)
-        let one = try await host.lines(in: juniper, before: nil, limit: 0)
+        let one = try await host.lines(in: linden, before: nil, limit: 0)
         #expect(one.lines.count == 1)
     }
 
@@ -76,9 +76,9 @@ import Testing
 
     @Test func answeringSettlesOnce() async throws {
         let host = DemoHost(replyDelay: .milliseconds(1))
-        try await host.answer(QuestionAnswer(question: "q-juniper", chat: juniper, picks: [1: [1]]))
+        try await host.answer(QuestionAnswer(question: "q-linden", chat: linden, picks: [1: [1]]))
         await #expect(throws: SendError.self) {
-            try await host.answer(QuestionAnswer(question: "q-juniper", chat: juniper))
+            try await host.answer(QuestionAnswer(question: "q-linden", chat: linden))
         }
     }
 
@@ -86,9 +86,9 @@ import Testing
         let host = DemoHost(replyDelay: .milliseconds(1))
         let quill = ChatID(host: host.id, session: "quill")
         await #expect(throws: SendError.self) {
-            try await host.answer(QuestionAnswer(question: "q-juniper", chat: quill))
+            try await host.answer(QuestionAnswer(question: "q-linden", chat: quill))
         }
-        try await host.answer(QuestionAnswer(question: "q-juniper", chat: juniper))
+        try await host.answer(QuestionAnswer(question: "q-linden", chat: linden))
     }
 
     @Test func decidingSettlesThePermission() async throws {

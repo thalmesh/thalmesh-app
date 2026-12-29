@@ -3,7 +3,7 @@ import XCTest
 final class QuestionCardTests: UITestCase {
     @MainActor
     func testAnsweringRemovesTheCardAndKeepsComposerAndLastLine() {
-        open("Juniper")
+        open("Linden")
         let composer = app.textFields["composer"]
         assertVisible(app.buttons["Skip"], "the question card")
         assertVisible(composer, "the composer next to the card")

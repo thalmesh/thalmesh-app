@@ -15,14 +15,14 @@ private let demo = HostID("demo")
 
 #Preview("Manager chat with question, light") {
     DemoModelView { model in
-        NavigationStack { ChatScreen(model: model, chat: ChatID(host: demo, session: "juniper"), gate: AlwaysApprove()) }
+        NavigationStack { ChatScreen(model: model, chat: ChatID(host: demo, session: "linden"), gate: AlwaysApprove()) }
     }
     .preferredColorScheme(.light)
 }
 
 #Preview("Manager chat with question, dark") {
     DemoModelView { model in
-        NavigationStack { ChatScreen(model: model, chat: ChatID(host: demo, session: "juniper"), gate: AlwaysApprove()) }
+        NavigationStack { ChatScreen(model: model, chat: ChatID(host: demo, session: "linden"), gate: AlwaysApprove()) }
     }
     .preferredColorScheme(.dark)
 }

@@ -4,7 +4,7 @@ import ThalmeshAppCore
 @testable import ThalmeshAppUI
 
 @Suite struct ListTextTests {
-    private let chat = ChatID(host: HostID("demo"), session: "juniper")
+    private let chat = ChatID(host: HostID("demo"), session: "linden")
     private let now = Date(timeIntervalSince1970: 100_000)
 
     @Test func hostStatusWords() {
@@ -16,8 +16,8 @@ import ThalmeshAppCore
     }
 
     @Test func rowLabelJoinsTitleReasonAndPreview() {
-        let waiting = ChatSummary(id: chat, title: "Juniper", preview: "Which branch?", waiting: .question(count: 2))
-        #expect(ChatRow.accessibilityText(for: waiting) == "Juniper, asks a question, Which branch?")
+        let waiting = ChatSummary(id: chat, title: "Linden", preview: "Which branch?", waiting: .question(count: 2))
+        #expect(ChatRow.accessibilityText(for: waiting) == "Linden, asks a question, Which branch?")
         let permission = ChatSummary(id: chat, title: "Tern", preview: "A script", waiting: .permission)
         #expect(ChatRow.accessibilityText(for: permission) == "Tern, asks for permission, A script")
         let unread = ChatSummary(id: chat, title: "Quill", preview: "Done", unread: 3)

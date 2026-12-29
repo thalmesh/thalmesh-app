@@ -46,7 +46,7 @@ struct MeshLinkFixture {
     ) throws {
         try push(TMKinds.questionOpened, from: node, TMAppQuestionOpened.with {
             $0.tab = tab
-            $0.name = "Juniper"
+            $0.name = "Linden"
             $0.toolUseID = id
             $0.atUnixMs = 1_700_000_000_000
             $0.count = count ?? 1
