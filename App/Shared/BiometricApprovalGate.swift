@@ -1,15 +1,14 @@
 import ThalmeshAppUI
 
-/// Allow on a permission card asks for Face ID or Touch ID (or the device's password), and a second time when the request reaches outside the
-/// agent's folders.
+/// Allow on a permission card asks for Face ID or Touch ID (or the device's password). A device without a
+/// passcode has nothing to ask, so it lets the decision through, as the app lock does.
 struct BiometricApprovalGate: ApprovalGate {
-    func confirm(reason: String, twice: Bool) async -> Bool {
-        guard await DeviceAuth.confirm(reason: reason) else {
+    func confirm(reason: String) async -> Bool {
+        switch await DeviceAuth.confirm(reason: reason) {
+        case .confirmed, .noPasscode:
+            return true
+        case .cancelled, .unavailable:
             return false
         }
-        guard twice else {
-            return true
-        }
-        return await DeviceAuth.confirm(reason: "This reaches outside the agent's folders. Confirm once more.")
     }
 }

@@ -1,7 +1,7 @@
 // Shared build settings. Nothing here identifies a person or a deployment: the team and the bundle id prefix
-// are placeholders that a builder overrides in App/Signing.local.xcconfig (not committed).
+// are placeholders that a builder overrides in App/Config/Signing.local.xcconfig (not committed).
 APP_ID_PREFIX = org.example
 PRODUCT_BUNDLE_IDENTIFIER = $(APP_ID_PREFIX).thalmesh.app
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic
-#include? "../Signing.local.xcconfig"
+#include? "Signing.local.xcconfig"

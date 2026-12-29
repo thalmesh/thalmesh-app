@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// Covers the whole app while it is locked. The Unlock button calls `unlock`; the app removes the cover when
-/// that returns true.
+/// that succeeds. When it did not, `message` says why, and Unlock can be tapped again.
 public struct LockCover: View {
+    private let message: String?
     private let unlock: () async -> Bool
     @State private var working = false
 
-    public init(unlock: @escaping () async -> Bool) {
+    public init(message: String? = nil, unlock: @escaping () async -> Bool) {
+        self.message = message
         self.unlock = unlock
     }
 
@@ -19,6 +21,13 @@ public struct LockCover: View {
             Text("Unlock to see your chats.")
                 .font(.headline)
                 .multilineTextAlignment(.center)
+            if let message {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("lock-message")
+            }
             Button("Unlock") {
                 working = true
                 Task {

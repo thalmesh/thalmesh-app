@@ -12,6 +12,8 @@ struct PermissionCardView: View {
     let onNotice: (String) -> Void
 
     @State private var working = false
+    /// The length waiting for the user's yes to where an outside request reaches.
+    @State private var confirmingOutside: PermissionLength?
 
     var body: some View {
         let choices = PermissionChoices.ordered(request.choices)
@@ -29,6 +31,18 @@ struct PermissionCardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+        .alert(
+            "Allow outside its folders?",
+            isPresented: Binding(
+                get: { confirmingOutside != nil },
+                set: { if !$0 { confirmingOutside = nil } }),
+            presenting: confirmingOutside
+        ) { length in
+            Button("Allow") { confirmed(length) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Outside its folders: \(PermissionPlace(request.place).value)")
         }
     }
 
@@ -97,7 +111,7 @@ struct PermissionCardView: View {
     private var finePrint: String {
         var text = "Allowing asks for Face ID."
         if request.outside {
-            text += " This one is outside \(request.asker)’s folders, so it asks twice."
+            text += " This one reaches outside \(request.asker)’s folders, so you confirm where first."
         }
         return text
     }
@@ -106,9 +120,20 @@ struct PermissionCardView: View {
         guard !working else {
             return
         }
+        if request.outside {
+            confirmingOutside = length
+        } else {
+            confirmed(length)
+        }
+    }
+
+    private func confirmed(_ length: PermissionLength) {
+        guard !working else {
+            return
+        }
         working = true
         Task {
-            if await gate.confirm(reason: request.title, twice: request.outside) {
+            if await gate.confirm(reason: request.title) {
                 await decide(length)
             }
             working = false

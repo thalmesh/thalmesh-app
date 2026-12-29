@@ -11,7 +11,7 @@ public struct PermissionRequest: Hashable, Sendable, Identifiable {
     public var what: String
     /// Where it acts, shown verbatim.
     public var place: String
-    /// It reaches outside the agent's own folders; allowing it then asks twice.
+    /// It reaches outside the agent's own folders; allowing it first confirms where it reaches.
     public var outside: Bool
     /// The lengths the user may allow, shortest first. Deny is always offered.
     public var choices: [PermissionLength]

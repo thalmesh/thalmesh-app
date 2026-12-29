@@ -4,8 +4,13 @@ import ThalmeshAppCore
 /// Builds the one model of the app. Until the Thalmesh adapter exists it always connects the demo host.
 @MainActor
 enum AppBootstrap {
-    /// `-uiTesting`: the demo host answers fast and the app does not lock.
+    /// `-uiTesting`, honoured in Debug builds only: the demo host answers fast and the app neither locks nor
+    /// asks Face ID. A release build ignores the argument.
+    #if DEBUG
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    #else
+    static let isUITesting = false
+    #endif
 
     static func makeModel() -> AppModel {
         let model = AppModel(cache: MemoryLineCache())

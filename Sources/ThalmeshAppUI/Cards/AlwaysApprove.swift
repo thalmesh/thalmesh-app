@@ -2,7 +2,7 @@
 public struct AlwaysApprove: ApprovalGate {
     public init() {}
 
-    public func confirm(reason: String, twice: Bool) async -> Bool {
+    public func confirm(reason: String) async -> Bool {
         true
     }
 }
