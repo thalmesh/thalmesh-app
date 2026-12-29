@@ -10,6 +10,12 @@ extension MeshHostLink {
             Self.log.debug("ignored test traffic of kind \(body.kind, privacy: .public)")
             return
         }
+        let before = known
+        defer {
+            if known != before {
+                changed?(known)
+            }
+        }
         do {
             switch body.kind {
             case TMKinds.stateSnapshot:

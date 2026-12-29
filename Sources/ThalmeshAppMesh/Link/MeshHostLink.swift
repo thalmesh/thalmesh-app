@@ -22,18 +22,28 @@ public actor MeshHostLink: HostLink {
     var known: MeshLinkState
     /// The ids of lines the outbox took; sending one again changes nothing.
     var accepted: Set<LineID>
+    /// Told what the link knows after each change to its chats, cards or lines.
+    var changed: (@Sendable (MeshLinkState) -> Void)?
     private var listeners: [UUID: AsyncStream<HostEvent>.Continuation] = [:]
     private var pumps: [Task<Void, Never>] = []
     private var started = false
     private var stopped = false
 
     /// A link for `scope` over `session`, knowing what `restoring` holds; it listens from the first `events()`
-    /// on. The host id is the scope id.
+    /// on. The host id is the scope id. Why a permission card cannot be decided is this link's to say, so the
+    /// restored cards get the current reason.
     public init(session: any MeshSession, scope: PairedScope, restoring: MeshLinkState = MeshLinkState()) {
         self.id = HostID(scope.scope)
         self.session = session
         self.known = restoring
+        self.known.cards.setUnavailable(Self.answerNotice)
         self.accepted = restoring.history.ownIDs
+    }
+
+    /// Calls `observer` with what the link knows after each message or sent line that changed its chats, cards
+    /// or lines, in order, on the link's actor (so it should be quick, like writing a file).
+    public func observeChanges(_ observer: @escaping @Sendable (MeshLinkState) -> Void) {
+        changed = observer
     }
 
     deinit {
@@ -85,6 +95,7 @@ public actor MeshHostLink: HostLink {
         case .accepted:
             accepted.insert(line.id)
             record(ChatLine(id: line.id, chat: line.chat, author: .me, text: line.text, at: line.writtenAt, delivery: .sent))
+            changed?(known)
         case .refused(let reason):
             throw SendError.refused(reason)
         }

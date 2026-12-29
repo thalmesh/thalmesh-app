@@ -30,6 +30,16 @@ struct MeshCards: Codable, Equatable, Sendable {
         return question != nil || request != nil
     }
 
+    /// Sets why no permission card can be decided on this device, on every open one; a restored state's own
+    /// reason is never trusted.
+    mutating func setUnavailable(_ reason: String?) {
+        for (chat, requests) in permissions {
+            for id in requests.keys {
+                permissions[chat]?[id]?.unavailableReason = reason
+            }
+        }
+    }
+
     /// The chats with an open card.
     var chats: Set<ChatID> {
         Set(questions.keys).union(permissions.keys)
