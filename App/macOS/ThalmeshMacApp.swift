@@ -7,6 +7,7 @@ import ThalmeshAppUI
 struct ThalmeshMacApp: App {
     @State private var session = AppSession()
     @State private var lock = AppLock(enabled: !AppBootstrap.isUITesting, awayStartsWhenInactive: true)
+    @State private var sleep = SleepObserver()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -22,6 +23,7 @@ struct ThalmeshMacApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             lock.scenePhaseChanged(to: phase)
+            sleep.start(session)
         }
         Settings {
             Group {

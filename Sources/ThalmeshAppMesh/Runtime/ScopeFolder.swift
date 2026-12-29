@@ -39,6 +39,30 @@ public struct ScopeFolder: Sendable {
         #endif
     }
 
+    /// Deletes the folder and everything in it; does nothing when it does not exist.
+    func delete() throws {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: url)
+    }
+
+    /// Deletes the scope folders in `base` that belong to none of `scopes`. Only folders named like a scope folder
+    /// (64 lowercase hex digits) are touched, and only directly inside `base`.
+    static func sweep(base: URL, keeping scopes: Set<String>) throws {
+        let kept = Set(scopes.map(name(of:)))
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: base.path) else {
+            return
+        }
+        for entry in entries where isScopeFolderName(entry) && !kept.contains(entry) {
+            try FileManager.default.removeItem(at: base.appendingPathComponent(entry, isDirectory: true))
+        }
+    }
+
+    private static func isScopeFolderName(_ name: String) -> Bool {
+        name.count == 64 && name.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
+    }
+
     /// The file `name` in the folder.
     func file(_ name: String) -> URL {
         url.appendingPathComponent(name)

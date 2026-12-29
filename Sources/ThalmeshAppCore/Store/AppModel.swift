@@ -9,6 +9,9 @@ public final class AppModel {
     public private(set) var sections = ChatSections([])
     public private(set) var questions: [ChatID: [Question]] = [:]
     public private(set) var permissions: [ChatID: [PermissionRequest]] = [:]
+    /// A plain sentence per host that needs one: why it cannot connect, or what was lost. Set by whoever runs
+    /// the host's link, shown next to the host in the hosts lists.
+    public private(set) var hostNotices: [HostID: String] = [:]
 
     private var links: [HostID: HostLink] = [:]
     private var chatsByHost: [HostID: [ChatSummary]] = [:]
@@ -52,6 +55,11 @@ public final class AppModel {
         questions = questions.filter { $0.key.host != host }
         permissions = permissions.filter { $0.key.host != host }
         rebuildSections()
+    }
+
+    /// Sets the sentence shown with a host, or clears it with nil.
+    public func setNotice(_ text: String?, for host: HostID) {
+        hostNotices[host] = text
     }
 
     public func link(for chat: ChatID) -> HostLink? {

@@ -11,18 +11,27 @@ public actor MeshPairingService: PairingService {
     private let store: any SecretStore
     private let pictures: any AssistantPictureStore
     private let identity: DeviceIdentity
+    private let beforeRemoving: (@Sendable (String) async -> Void)?
+    private let removalFailed: (@Sendable (String) async -> Void)?
     private var session: PairingSession?
     private var swept = false
 
     /// `store` is the Keychain in the app; `pictures` keeps the assistant pictures the hosts offered, and loses a
-    /// host's when it is removed; `useSecureEnclave` defaults to whether this device has one.
+    /// host's when it is removed; `useSecureEnclave` defaults to whether this device has one. `beforeRemoving` is
+    /// awaited with the scope id when a host is removed, before its keys go: the app stops the host's mesh and
+    /// deletes its files there. `removalFailed` hears the scope id when its keys could not be deleted after
+    /// that: the host stays paired, and the app may connect it again.
     public init(
         store: any SecretStore,
         pictures: any AssistantPictureStore,
-        useSecureEnclave: Bool = SecureEnclave.isAvailable
+        useSecureEnclave: Bool = SecureEnclave.isAvailable,
+        beforeRemoving: (@Sendable (String) async -> Void)? = nil,
+        removalFailed: (@Sendable (String) async -> Void)? = nil
     ) {
         self.store = store
         self.pictures = pictures
+        self.beforeRemoving = beforeRemoving
+        self.removalFailed = removalFailed
         identity = DeviceIdentity(store: store, useSecureEnclave: useSecureEnclave)
         isHardwareBacked = identity.isHardwareBacked
     }
@@ -79,8 +88,14 @@ public actor MeshPairingService: PairingService {
         return try PairedScopeStore(store: store).list().map(Self.item)
     }
 
-    public func remove(scope: String) throws {
-        try PairedScopeStore(store: store).remove(scope)
+    public func remove(scope: String) async throws {
+        await beforeRemoving?(scope)
+        do {
+            try PairedScopeStore(store: store).remove(scope)
+        } catch {
+            await removalFailed?(scope)
+            throw error
+        }
         // The host is gone either way; a picture left behind is shown by no one.
         try? pictures.remove(scope: scope)
     }
