@@ -21,12 +21,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The newest release Xcode on the image; betas and release candidates are skipped.
       - name: Use the newest Xcode on the runner
+        id: xcode
         run: |
-          xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)"
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -v -i -e beta -e candidate -e _rc | sort -V | tail -n 1)"
+          if [ -z "$xcode" ]; then
+            echo "No release Xcode found on the runner" >&2
+            exit 1
+          fi
           sudo xcode-select --switch "$xcode"
           xcodebuild -version
           swift --version
+          echo "version=$(basename "$xcode" .app)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Swift packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -34,8 +41,8 @@ jobs:
           path: |
             .build
             build/DerivedData/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved', 'App/ThalmeshApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-          restore-keys: spm-${{ runner.os }}-
+          key: spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('Package.resolved', 'App/ThalmeshApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
 
       - name: Swift tests
         run: swift test
