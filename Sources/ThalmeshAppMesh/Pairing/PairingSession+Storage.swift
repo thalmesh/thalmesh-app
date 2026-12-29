@@ -7,12 +7,16 @@ extension PairingSession {
     /// start: a pairing the app was killed in the middle of would otherwise keep its keys for good.
     public static func sweepExpired(store: any SecretStore, now: Date = .now) throws {
         for scope in try store.keys().compactMap(SecretKeys.pendingScope) {
-            guard let pending = try? PendingPairing.load(scope: scope, from: store) else {
-                // Unreadable: it cannot be resumed either.
+            let pending: PendingPairing?
+            do {
+                pending = try PendingPairing.load(scope: scope, from: store)
+            } catch is DecodingError {
+                // Stored but unreadable: it cannot be resumed either. A store error is thrown instead, so a
+                // pairing in progress is never thrown away because one read failed.
                 try discard(scope: scope, store: store)
                 continue
             }
-            if pending.isExpired(at: now) {
+            if let pending, pending.isExpired(at: now) {
                 try discard(scope: scope, store: store)
             }
         }
