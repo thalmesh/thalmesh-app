@@ -1,27 +1,29 @@
 import CryptoKit
 import Foundation
-import ThalmeshAppUI
+import ThalmeshAppCore
 
-/// The screens' `PairingService` over `PairingSession` and `PairedScopeStore`. It keeps the session of the
-/// pairing in progress between the steps; after a restart `pending()` finds the stored one again. Expired
-/// pairings are swept when the service is made.
+/// Core's `PairingService` over `PairingSession` and `PairedScopeStore`. It keeps the session of the pairing in
+/// progress between the steps; after a restart `pending()` finds the stored one again. Expired pairings are
+/// swept on the first call, off the main thread.
 public actor MeshPairingService: PairingService {
     public nonisolated let isHardwareBacked: Bool
     private let store: any SecretStore
     private let identity: DeviceIdentity
     private var session: PairingSession?
+    private var swept = false
 
     /// `store` is the Keychain in the app; `useSecureEnclave` defaults to whether this device has one.
     public init(store: any SecretStore, useSecureEnclave: Bool = SecureEnclave.isAvailable) {
         self.store = store
         identity = DeviceIdentity(store: store, useSecureEnclave: useSecureEnclave)
         isHardwareBacked = identity.isHardwareBacked
-        // A failed sweep is not fatal: the next start of a pairing replaces what it left, and the next launch
-        // sweeps again.
-        try? PairingSession.sweepExpired(store: store)
     }
 
+    /// Starts a new pairing; one in progress for another scope is cancelled first.
     public func start(scope: String, node: String) throws -> String {
+        sweepOnce()
+        try session?.cancel()
+        session = nil
         let started = try PairingSession.start(scope: scope, nodeID: node, store: store, identity: identity)
         session = started
         return started.commitmentText
@@ -39,36 +41,48 @@ public actor MeshPairingService: PairingService {
     }
 
     public func cancel() throws {
-        defer { session = nil }
         try session?.cancel()
+        session = nil
     }
 
-    /// The first stored pairing in progress, at the step it reached. A pairing that answered its challenge
-    /// shows its request and code again: the session accepts the same challenge twice.
+    /// The newest stored pairing in progress, at the step it reached; a stored pairing that cannot be read is
+    /// skipped. A pairing that answered its challenge shows its request and code again: the session accepts the
+    /// same challenge twice.
     public func pending() throws -> PairingStep? {
         try PairingSession.sweepExpired(store: store)
-        for scope in try store.keys().compactMap(SecretKeys.pendingScope) {
-            guard let resumed = try PairingSession(resuming: scope, store: store),
-                  let stored = try PendingPairing.load(scope: scope, from: store)
-            else {
-                continue
-            }
-            session = resumed
-            guard let challenge = stored.challenge else {
-                return .commitment(scope: scope, text: resumed.commitmentText)
-            }
-            let shown = try resumed.reveal(challengeText: Base64URL.encode(challenge))
-            return .code(scope: scope, request: shown.request, code: shown.sas)
+        let stored = try store.keys().compactMap(SecretKeys.pendingScope).compactMap { scope in
+            (try? PendingPairing.load(scope: scope, from: store)).flatMap { $0 }.map { (scope, $0) }
         }
-        return nil
+        guard let (scope, pending) = stored.max(by: { $0.1.createdAt < $1.1.createdAt }),
+              let resumed = try PairingSession(resuming: scope, store: store)
+        else {
+            return nil
+        }
+        session = resumed
+        guard let challenge = pending.challenge else {
+            return .commitment(scope: scope, text: resumed.commitmentText)
+        }
+        let shown = try resumed.reveal(challengeText: Base64URL.encode(challenge))
+        return .code(scope: scope, request: shown.request, code: shown.sas)
     }
 
     public func pairedHosts() throws -> [PairedHostItem] {
-        try PairedScopeStore(store: store).list().map(Self.item)
+        sweepOnce()
+        return try PairedScopeStore(store: store).list().map(Self.item)
     }
 
     public func remove(scope: String) throws {
         try PairedScopeStore(store: store).remove(scope)
+    }
+
+    /// Removes expired pairings once per launch. A failed sweep is not fatal: starting a pairing replaces what an
+    /// old one of the same scope left, and `pending()` sweeps again.
+    private func sweepOnce() {
+        guard !swept else {
+            return
+        }
+        swept = true
+        try? PairingSession.sweepExpired(store: store)
     }
 
     private func current() throws -> PairingSession {

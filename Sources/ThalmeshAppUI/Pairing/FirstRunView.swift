@@ -1,9 +1,12 @@
 import SwiftUI
+import ThalmeshAppCore
 
 /// The first screen while no host is paired: one job, pairing with a host, and a way to look around with the
-/// demo host instead. `resumes` opens the pairing at once, for a pairing that was in progress before a restart.
+/// demo host instead. `resumes` opens the pairing at once, for a pairing that was in progress before a restart;
+/// `notice` says why the paired hosts could not be read.
 public struct FirstRunView: View {
     private let service: any PairingService
+    private let notice: String?
     private let onPaired: () -> Void
     private let onDemo: () -> Void
     @State private var isPairing: Bool
@@ -11,10 +14,12 @@ public struct FirstRunView: View {
     public init(
         service: any PairingService,
         resumes: Bool,
+        notice: String? = nil,
         onPaired: @escaping () -> Void,
         onDemo: @escaping () -> Void
     ) {
         self.service = service
+        self.notice = notice
         self.onPaired = onPaired
         self.onDemo = onDemo
         _isPairing = State(initialValue: resumes)
@@ -31,6 +36,7 @@ public struct FirstRunView: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            PairingErrorText(text: notice)
             Spacer(minLength: 0)
             Button("Pair with a host") { isPairing = true }
                 .buttonStyle(CardButtonStyle(kind: .primary))

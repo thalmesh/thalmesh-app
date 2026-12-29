@@ -28,17 +28,20 @@ struct RootView: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch session.phase {
-        case .loading:
+        switch session.start {
+        case nil:
             Color.clear
         case .firstRun:
             FirstRunView(
                 service: session.pairing,
                 resumes: session.resumesPairing,
-                onPaired: session.paired,
+                notice: session.problem,
+                onPaired: { session.hostsChanged(count: 1) },
                 onDemo: session.chooseDemo)
-        case .shell:
-            AppShell(model: session.model, gate: gate, pairing: session.pairing)
+        case .demo, .paired:
+            AppShell(model: session.model, gate: gate, pairing: session.pairing) { count in
+                session.hostsChanged(count: count)
+            }
         }
     }
 

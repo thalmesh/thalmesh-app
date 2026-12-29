@@ -7,7 +7,9 @@ import UIKit
 struct PairingNamesStep: View {
     let flow: PairingFlow
     @State private var scope = ""
-    @State private var node = PairingFlow.nodeID(fromDeviceName: Self.deviceName)
+    @State private var node = PairingFlow.nodeID(
+        fromDeviceName: Self.deviceName,
+        suffix: PairingFlow.randomSuffix())
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

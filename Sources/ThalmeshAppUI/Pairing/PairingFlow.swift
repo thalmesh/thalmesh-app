@@ -1,8 +1,10 @@
 import Foundation
 import Observation
+import ThalmeshAppCore
 
 /// The steps of pairing over a `PairingService`, without any view: names, then the commitment, then the code,
-/// then done. A refused step stays where it is with the service's sentence in `error`; pasted text is trimmed.
+/// then done. A refused step shows the service's sentence in `error`; pasted text is trimmed. One action runs at
+/// a time: a second one while the first works is ignored.
 @MainActor
 @Observable
 public final class PairingFlow {
@@ -61,19 +63,20 @@ public final class PairingFlow {
         }
     }
 
-    /// Abandons the pairing and goes back to the first step.
+    /// Abandons the pairing and goes back to the first step. When the service could not cancel, the flow stays
+    /// where it is with the sentence in `error`.
     public func cancel() async {
         await run {
             try await self.service.cancel()
+            self.step = .names
         }
-        step = .names
     }
 
-    /// The device's node id made from its name: lowercase letters, digits and single dashes, "device" when
-    /// nothing is left.
-    public static func nodeID(fromDeviceName name: String) -> String {
+    /// The device's node id made from its name and `suffix`: lowercase letters, digits and single dashes. The
+    /// suffix tells apart devices with the same name ("iPhone" is what every iPhone reports since iOS 16).
+    public static func nodeID(fromDeviceName name: String, suffix: String) -> String {
         var id = ""
-        for scalar in name.lowercased().unicodeScalars {
+        for scalar in (name + " " + suffix).lowercased().unicodeScalars {
             if ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar) {
                 id.unicodeScalars.append(scalar)
             } else if !id.isEmpty, !id.hasSuffix("-") {
@@ -86,7 +89,16 @@ public final class PairingFlow {
         return id.isEmpty ? "device" : id
     }
 
+    /// Four random lowercase letters and digits for `nodeID(fromDeviceName:suffix:)`.
+    public static func randomSuffix() -> String {
+        let characters = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        return String((0..<4).map { _ in characters.randomElement() ?? "a" })
+    }
+
     private func run(_ action: @MainActor () async throws -> Void) async {
+        guard !isWorking else {
+            return
+        }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -94,7 +106,29 @@ public final class PairingFlow {
             error = nil
         } catch {
             self.error = error.localizedDescription
+            await followService()
         }
+    }
+
+    /// After a refused step, goes to where the service's pairing stands: back to the first step when the pairing
+    /// is gone (expired, cancelled elsewhere), so the user is never stuck on a step that cannot work any more.
+    /// The sentence stays.
+    private func followService() async {
+        guard step != .names, !isDone else {
+            return
+        }
+        do {
+            step = try await service.pending() ?? .names
+        } catch {
+            // The service cannot say; stay on the step with the first sentence.
+        }
+    }
+
+    private var isDone: Bool {
+        if case .done = step {
+            return true
+        }
+        return false
     }
 
     private static func trimmed(_ text: String) -> String {

@@ -3,7 +3,7 @@ import PackageDescription
 
 // The app's libraries. ThalmeshAppCore holds the models, the stores and the port to a host (`HostLink`); the
 // screens and the Thalmesh adapter build on it. ThalmeshAppMesh is the device side of pairing over the Thalmesh
-// libraries, behind the screens' `PairingService`. The iOS and macOS apps are thin shells over these.
+// libraries, behind Core's `PairingService`. The iOS and macOS apps are thin shells over these.
 let package = Package(
     name: "ThalmeshApp",
     platforms: [.macOS(.v14), .iOS(.v17)],
@@ -27,7 +27,6 @@ let package = Package(
             name: "ThalmeshAppMesh",
             dependencies: [
                 "ThalmeshAppCore",
-                "ThalmeshAppUI",
                 .product(name: "ThalmeshIdentity", package: "thalmesh"),
                 .product(name: "ThalmeshClient", package: "thalmesh"),
                 .product(name: "ThalmeshMessaging", package: "thalmesh-messaging"),

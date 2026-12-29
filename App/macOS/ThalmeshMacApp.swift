@@ -28,7 +28,9 @@ struct ThalmeshMacApp: App {
                 if lock.isLocked {
                     LockCover(message: lock.failure) { await lock.unlock() }
                 } else {
-                    HostsSettingsView(model: session.model, pairing: session.pairing)
+                    HostsSettingsView(model: session.model, pairing: session.pairing) { count in
+                        session.hostsChanged(count: count)
+                    }
                 }
             }
             .frame(minWidth: 420, minHeight: 280)

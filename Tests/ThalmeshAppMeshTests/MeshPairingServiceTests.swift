@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import ThalmeshAppUI
+import ThalmeshAppCore
 import ThalmeshIdentity
 @testable import ThalmeshAppMesh
 
@@ -51,14 +51,40 @@ import ThalmeshIdentity
         let item = try await service.complete(bundle: bundle)
         #expect(item.hasHubCA)
         #expect(item.hubCAText == "Hub CA pinned")
+        #expect(try await service.pairedHosts().map(\.hasHubCA) == [true])
         #expect(try PairedScopeStore(store: store).scope("scope-a")?.hubCAPem == HubCAFixture.pem)
-        #expect(host.hubCAText == "No hub CA in the bundle")
     }
 
-    @Test func aScopeSavedWithoutTheCAFieldReadsAsNone() throws {
+    @Test func aBundleWithoutAHubCAPinsNone() async throws {
+        let service = service()
+        let shown = try await reveal(service)
+        _ = try await service.complete(bundle: try approver.finish(shown.approval, requestText: shown.request).bundle)
+        let listed = try await service.pairedHosts()
+        #expect(listed.map(\.hasHubCA) == [false])
+        #expect(listed.first?.hubCAText == "No hub CA in the bundle")
+    }
+
+    @Test func aScopeSavedWithoutTheCAFieldIsListedWithoutOne() async throws {
         let old = #"[{"scope":"scope-a","rootPublicKey":"","nodeID":"n","mailbox":"m","natsUser":"U","hubs":[]}]"#
         try store.set(Data(old.utf8), for: SecretKeys.pairedScopes)
-        #expect(try PairedScopeStore(store: store).list().first?.hubCAPem == nil)
+        #expect(try await service().pairedHosts() == [PairedHostItem(scope: "scope-a", address: "", hasHubCA: false)])
+    }
+
+    @Test func pendingResumesTheNewestPairingAndSkipsAnUnreadableOne() async throws {
+        let identity = DeviceIdentity(store: store, useSecureEnclave: false)
+        _ = try PairingSession.start(
+            scope: "scope-b", nodeID: "app-1", store: store, identity: identity, now: .now.addingTimeInterval(-60))
+        let newest = try PairingSession.start(scope: "scope-a", nodeID: "app-1", store: store, identity: identity)
+        try store.set(Data("not json".utf8), for: SecretKeys.pending("scope-c"))
+        #expect(try await service().pending() == .commitment(scope: "scope-a", text: newest.commitmentText))
+    }
+
+    @Test func startingAnotherScopeCancelsThePairingInProgress() async throws {
+        let service = service()
+        _ = try await service.start(scope: "scope-b", node: "app-1")
+        _ = try await service.start(scope: "scope-a", node: "app-1")
+        #expect(try store.data(for: SecretKeys.pending("scope-b")) == nil)
+        #expect(try store.data(for: SecretKeys.identity("scope-b")) == nil)
     }
 
     @Test func removeForgetsTheHostAndItsKeys() async throws {

@@ -8,9 +8,10 @@ struct HostsScreen: View {
     @State private var paired: PairedHosts
     @State private var isPairing = false
 
-    init(model: AppModel, pairing: any PairingService) {
+    /// `onHostsChanged` hears how many hosts are paired after each change.
+    init(model: AppModel, pairing: any PairingService, onHostsChanged: @escaping (Int) -> Void = { _ in }) {
         self.model = model
-        _paired = State(initialValue: PairedHosts(service: pairing))
+        _paired = State(initialValue: PairedHosts(service: pairing, onChange: onHostsChanged))
     }
 
     var body: some View {

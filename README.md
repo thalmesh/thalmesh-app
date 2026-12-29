@@ -46,7 +46,10 @@ against a demo pairing (Debug only: a release build ignores both).
 ## Signing
 
 Copy `App/Config/Signing.local.xcconfig.example` to `App/Config/Signing.local.xcconfig` for your team and bundle id
-prefix. Nothing in this repository signs: team ids, bundle ids of a deployment and hosts come from a private file of
+prefix. The app keeps its keys in the data protection Keychain, which needs a Keychain group entitlement. The iPhone
+app always carries it; the Mac app only with a team, so `Signing.local.xcconfig` sets it
+(`THALMESH_MAC_ENTITLEMENTS`). A Mac build without it runs, but pairing shows the Keychain's refusal instead of
+pairing. Nothing in this repository signs: team ids, bundle ids of a deployment and hosts come from a private file of
 the person who builds a release, never from here.
 
 ## License

@@ -20,7 +20,7 @@ struct PasteField: View {
                     }
                 }
                 .labelStyle(.titleAndIcon)
-                .frame(minHeight: Theme.target)
+                .controlSize(.large)
             }
             TextEditor(text: $text)
                 .font(.footnote.monospaced())

@@ -1,4 +1,5 @@
 import SwiftUI
+import ThalmeshAppCore
 
 /// Pairing with a host by pasting codes, one screen per step. Carries on with a pairing in progress when it
 /// opens. Cancel asks first once a pairing has begun. `onClose` gets the paired host, or nil when cancelled.
@@ -28,10 +29,7 @@ public struct PairingFlowView: View {
             .toolbar { cancelButton }
             .confirmationDialog("Cancel pairing?", isPresented: $confirmsCancel, titleVisibility: .visible) {
                 Button("Cancel pairing", role: .destructive) {
-                    Task {
-                        await flow.cancel()
-                        onClose(nil)
-                    }
+                    Task { await cancelAndClose() }
                 }
                 Button("Keep going", role: .cancel) {}
             } message: {
@@ -52,7 +50,9 @@ public struct PairingFlowView: View {
         case .commitment(_, let text):
             PairingCommitmentStep(flow: flow, commitment: text)
         case .code(_, let request, let code):
-            PairingCodeStep(flow: flow, request: request, code: code)
+            PairingCodeStep(flow: flow, request: request, code: code) {
+                Task { await cancelAndClose() }
+            }
         case .done(let host):
             PairingDoneStep(host: host) { onClose(host) }
         }
@@ -70,8 +70,20 @@ public struct PairingFlowView: View {
                         confirmsCancel = true
                     }
                 }
+                .disabled(flow.isWorking)
                 .accessibilityIdentifier("pairing-cancel")
             }
+        }
+    }
+
+    /// Cancels the pairing and closes, unless cancelling failed: then the flow shows why and stays open.
+    private func cancelAndClose() async {
+        guard !flow.isWorking else {
+            return
+        }
+        await flow.cancel()
+        if flow.error == nil {
+            onClose(nil)
         }
     }
 }

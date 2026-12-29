@@ -6,6 +6,8 @@ struct PairingCodeStep: View {
     let flow: PairingFlow
     let request: String
     let code: String
+    /// Abandons the pairing when the codes do not match.
+    let mismatch: () -> Void
     @State private var bundle = ""
 
     var body: some View {
@@ -25,6 +27,10 @@ struct PairingCodeStep: View {
             .buttonStyle(CardButtonStyle(kind: .primary))
             .disabled(flow.isWorking || bundle.isEmpty)
             .accessibilityIdentifier("bundle-continue")
+            Button("Codes don't match", action: mismatch)
+                .buttonStyle(CardButtonStyle(kind: .destructive))
+                .disabled(flow.isWorking)
+                .accessibilityIdentifier("codes-mismatch")
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import ThalmeshAppCore
 
 /// The last screen: the host is paired.
 struct PairingDoneStep: View {

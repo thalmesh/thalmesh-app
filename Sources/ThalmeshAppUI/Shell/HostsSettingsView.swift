@@ -9,9 +9,14 @@ public struct HostsSettingsView: View {
     @State private var isPairing = false
     @State private var removing: PairedHostItem?
 
-    public init(model: AppModel, pairing: any PairingService) {
+    /// `onHostsChanged` hears how many hosts are paired after each change.
+    public init(
+        model: AppModel,
+        pairing: any PairingService,
+        onHostsChanged: @escaping (Int) -> Void = { _ in }
+    ) {
         self.model = model
-        _paired = State(initialValue: PairedHosts(service: pairing))
+        _paired = State(initialValue: PairedHosts(service: pairing, onChange: onHostsChanged))
     }
 
     public var body: some View {
@@ -21,15 +26,16 @@ public struct HostsSettingsView: View {
                 ForEach(model.hosts.values.sorted { $0.name < $1.name }) { host in
                     let state = HostStatusText.text(for: host.state, now: now)
                     HostRow(
-                    name: host.name,
-                    detail: "\(host.detail) · \(state)",
-                    dot: HostStatusText.color(for: host.state))
+                        name: host.name,
+                        detail: "\(host.detail) · \(state)",
+                        dot: HostStatusText.color(for: host.state))
                 }
                 ForEach(paired.items) { host in
                     HStack {
                         HostRow(name: host.scope, detail: "\(host.address) · \(host.stateText) · \(host.hubCAText)")
                         Button("Remove") { removing = host }
                             .accessibilityLabel("Remove \(host.scope)")
+                            .accessibilityIdentifier("host-remove-\(host.scope)")
                     }
                 }
             }
