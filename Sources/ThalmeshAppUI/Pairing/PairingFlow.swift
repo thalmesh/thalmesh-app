@@ -75,8 +75,24 @@ public final class PairingFlow {
     /// The device's node id made from its name and `suffix`: lowercase letters, digits and single dashes. The
     /// suffix tells apart devices with the same name ("iPhone" is what every iPhone reports since iOS 16).
     public static func nodeID(fromDeviceName name: String, suffix: String) -> String {
+        let tail = slug(suffix)
+        // Node ids are 1 to 32 characters: the name part gives way to the suffix.
+        let room = tail.isEmpty ? maxNodeIDLength : maxNodeIDLength - tail.count - 1
+        var head = String(slug(name).prefix(max(room, 0)))
+        while head.hasSuffix("-") {
+            head.removeLast()
+        }
+        let id = [head, tail].filter { !$0.isEmpty }.joined(separator: "-")
+        return id.isEmpty ? "device" : String(id.prefix(maxNodeIDLength))
+    }
+
+    /// The longest node id the library accepts.
+    static let maxNodeIDLength = 32
+
+    /// Lowercase letters and digits, with one dash for each run of anything else, no dash at either end.
+    private static func slug(_ text: String) -> String {
         var id = ""
-        for scalar in (name + " " + suffix).lowercased().unicodeScalars {
+        for scalar in text.lowercased().unicodeScalars {
             if ("a"..."z").contains(scalar) || ("0"..."9").contains(scalar) {
                 id.unicodeScalars.append(scalar)
             } else if !id.isEmpty, !id.hasSuffix("-") {
@@ -86,7 +102,7 @@ public final class PairingFlow {
         while id.hasSuffix("-") {
             id.removeLast()
         }
-        return id.isEmpty ? "device" : id
+        return id
     }
 
     /// Four random lowercase letters and digits for `nodeID(fromDeviceName:suffix:)`.
