@@ -68,8 +68,12 @@ import Testing
         let line = OutgoingLine(chat: chat, text: "Once")
         try await host.send(line)
         try await host.send(line)
-        try await Task.sleep(for: .milliseconds(50))
-        let page = try await host.lines(in: chat, before: nil, limit: 50)
+        // Both replies come after a short delay; a slow machine gets up to two seconds.
+        var page = try await host.lines(in: chat, before: nil, limit: 50)
+        for _ in 0..<200 where page.lines.filter({ $0.author == .them }).count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+            page = try await host.lines(in: chat, before: nil, limit: 50)
+        }
         #expect(page.lines.filter { $0.id == line.id }.count == 1)
         #expect(page.lines.filter { $0.author == .them }.count == 2)
     }

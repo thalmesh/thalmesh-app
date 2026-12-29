@@ -1,0 +1,56 @@
+# Tests the Swift packages and builds the iPhone and Mac apps, unsigned, on GitHub-hosted macOS runners.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to a pull request cancels the run it replaces; every push to main keeps its own result.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The newest release Xcode on the image; betas and release candidates are skipped.
+      - name: Use the newest Xcode on the runner
+        id: xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -v -i -e beta -e candidate -e _rc | sort -V | tail -n 1 || true)"
+          if [ -z "$xcode" ]; then
+            echo "No release Xcode found on the runner" >&2
+            exit 1
+          fi
+          sudo xcode-select --switch "$xcode"
+          xcodebuild -version
+          swift --version
+          echo "version=$(basename "$xcode" .app)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Swift packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            build/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('Package.resolved', 'App/ThalmeshApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
+
+      - name: Swift tests
+        run: swift test
+
+      - name: iPhone app
+        run: scripts/ios-build.sh
+
+      - name: Mac app
+        run: scripts/mac-build.sh
