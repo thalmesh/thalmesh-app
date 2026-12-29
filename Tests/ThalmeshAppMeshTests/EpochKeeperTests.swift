@@ -50,6 +50,20 @@ import ThalmeshMessaging
         #expect(try vault.list().keys.map(\.id) == [key.id])
     }
 
+    @Test func oneDamagedEntryLeavesTheReadableKeysAlone() async throws {
+        try await keeper().rotate(now: t0)
+        let key = try #require(try vault.list().keys.first)
+        let stored = try #require(try store.data(for: SecretKeys.epochKeys("scope-a")))
+        let good = try #require(String(data: stored, encoding: .utf8)?.dropFirst().dropLast())
+        try store.set(Data("[\(good),{\"scalar\":5}]".utf8), for: SecretKeys.epochKeys("scope-a"))
+        #expect(try vault.list().keys.map(\.id) == [key.id])
+        #expect(try vault.list().unreadable.count == 1)
+        try await keeper().rotate(now: t0 + 6 * Self.hour)
+        #expect(try vault.list().keys.count == 2)
+        #expect(try vault.list().keys.contains { $0.id == key.id })
+        #expect(try vault.list().unreadable.isEmpty)
+    }
+
     @Test func aDamagedKeyListIsReplacedByTheNextRotation() async throws {
         try store.set(Data("not json".utf8), for: SecretKeys.epochKeys("scope-a"))
         #expect(try vault.list().keys.isEmpty)

@@ -3,7 +3,9 @@ import ThalmeshClient
 import ThalmeshMessaging
 
 /// A transport without a network: it connects unless told to fail, pulls nothing, answers roster gets with an
-/// empty roster and roster puts with ok, and counts what it was asked. Connects of a task that runs inside `holdsHere` can be held until released.
+/// empty roster and roster puts with ok, and counts what it was asked. Connects (of a task inside `holdsHere`,
+/// or of every task) and roster puts can be held until `releaseAll()`; a held call ends with
+/// `CancellationError` when its task is cancelled.
 actor FakeTransport: MailboxTransport {
     let hubs: [URL]
     private let failing: Bool
@@ -17,37 +19,45 @@ actor FakeTransport: MailboxTransport {
     /// Set around a call to make its connects the ones `holdConnects()` holds, and not the client loop's.
     @TaskLocal static var holdsHere = false
     private(set) var flushes = 0
-    private var holding = false
-    private var held: [CheckedContinuation<Void, Never>] = []
+    private var holdingConnects = false
+    private var holdingEveryConnect = false
+    private var holdingPuts = false
+    private(set) var heldConnects = 0
+    private(set) var heldPuts = 0
 
-    init(hubs: [URL], failing: Bool) {
+    init(hubs: [URL], failing: Bool, holdingEveryConnect: Bool = false) {
         self.hubs = hubs
         self.failing = failing
+        self.holdingConnects = holdingEveryConnect
+        self.holdingEveryConnect = holdingEveryConnect
     }
 
     var connectedHub: URL? {
         link
     }
 
-    /// How many connects wait for `releaseConnects()`.
-    var heldConnects: Int {
-        held.count
+    func holdConnects(ofEveryTask: Bool = false) {
+        holdingConnects = true
+        holdingEveryConnect = ofEveryTask
     }
 
-    func holdConnects() {
-        holding = true
+    func holdPuts() {
+        holdingPuts = true
     }
 
-    func releaseConnects() {
-        holding = false
-        held.forEach { $0.resume() }
-        held = []
+    func releaseAll() {
+        holdingConnects = false
+        holdingPuts = false
     }
 
     func connect() async throws {
         connects += 1
-        if holding, Self.holdsHere {
-            await withCheckedContinuation { held.append($0) }
+        if holdingConnects, holdingEveryConnect || Self.holdsHere {
+            heldConnects += 1
+            defer { heldConnects -= 1 }
+            while holdingConnects {
+                try await Task.sleep(for: .milliseconds(5))
+            }
         }
         guard !failing else {
             throw ThalmeshClientError.noHubReachable(scope: "scope-a", cause: nil)
@@ -69,11 +79,18 @@ actor FakeTransport: MailboxTransport {
         return false
     }
 
-    func request(subject: String, payload: Data, timeout: TimeInterval) throws -> Data {
+    func request(subject: String, payload: Data, timeout: TimeInterval) async throws -> Data {
         guard link != nil else {
             throw ThalmeshClientError.notConnected
         }
         if subject.hasSuffix(".put") {
+            if holdingPuts {
+                heldPuts += 1
+                defer { heldPuts -= 1 }
+                while holdingPuts {
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+            }
             puts += 1
             return try TMPutResult.with { $0.ok = true }.serializedData()
         }

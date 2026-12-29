@@ -3,9 +3,9 @@ import ThalmeshIdentity
 
 /// This device's epoch keys of one scope, kept as one list in the secret store (the Keychain in the app). It is
 /// the rotation's store and the receiver's key provider. A stored key that does not parse is reported and kept.
-/// A stored list that does not decode at all is reported (as one unreadable entry) and replaced by the next
-/// write. Failing closed would stop every rotation for good, and the mail sealed to those keys cannot be opened
-/// without them in any case.
+/// An entry of the stored list that does not decode, or a list that does not decode at all, is reported (as one
+/// unreadable entry) and dropped by the next write; the entries that do decode stay. Failing closed would stop
+/// every rotation for good, and the mail sealed to a lost key cannot be opened without it in any case.
 final class EpochKeyVault: EpochKeyStore, EpochKeyProvider, @unchecked Sendable {
     private let lock = NSLock()
     private let store: any SecretStore
@@ -25,7 +25,7 @@ final class EpochKeyVault: EpochKeyStore, EpochKeyProvider, @unchecked Sendable 
             }
             let (stored, damaged) = try read()
             let keys = stored.compactMap(\.key)
-            let lost = stored.count - keys.count + (damaged ? 1 : 0)
+            let lost = stored.count - keys.count + damaged
             let unreadable: [any Error] = Array(repeating: MeshRuntimeError.unreadableEpochKey, count: lost)
             cached = (keys, unreadable)
             return (keys, unreadable)
@@ -66,16 +66,19 @@ final class EpochKeyVault: EpochKeyStore, EpochKeyProvider, @unchecked Sendable 
         }
     }
 
-    /// The stored keys, and whether the stored list was damaged and is read as empty. A store error throws.
-    private func read() throws -> (keys: [StoredEpochKey], damaged: Bool) {
+    /// The stored entries that decode, and how many did not (one for a list that does not decode at all). A
+    /// store error throws.
+    private func read() throws -> (keys: [StoredEpochKey], damaged: Int) {
         guard let data = try store.data(for: key) else {
-            return ([], false)
+            return ([], 0)
         }
         do {
-            return (try JSONDecoder().decode([StoredEpochKey].self, from: data), false)
+            let entries = try JSONDecoder().decode([Lossy<StoredEpochKey>].self, from: data)
+            let keys = entries.compactMap(\.value)
+            return (keys, entries.count - keys.count)
         } catch is DecodingError {
             ScopeRuntime.log.error("the stored epoch keys do not decode; they are replaced at the next write")
-            return ([], true)
+            return ([], 1)
         }
     }
 }

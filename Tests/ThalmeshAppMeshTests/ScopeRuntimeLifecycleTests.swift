@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ThalmeshClient
 import ThalmeshMessaging
 @testable import ThalmeshAppMesh
 
@@ -11,6 +12,8 @@ import ThalmeshMessaging
         $0.messageClass = .request
         $0.payload = Data([1])
     }
+
+    static let unknownNode = MeshSendOutcome(refusing: ThalmeshClient.SendError.unknownNode("node-b"))
 
     @Test func suspendEndsTheUpkeepFlushesTheAcksAndClosesTheLink() async throws {
         let fixture = try MeshRuntimeFixture(rounds: 1, parking: true)
@@ -75,9 +78,9 @@ import ThalmeshMessaging
         try await Task.sleep(for: .milliseconds(100))
         #expect(await main.closes == 0)
         #expect(await runtime.send(body, to: "node-b") == .refused(MeshSendOutcome.stopped))
-        await main.releaseConnects()
+        await main.releaseAll()
         await stopping
-        #expect(await outcome != .accepted)
+        #expect(await outcome == Self.unknownNode)
         #expect(await main.closes >= 1)
         let connects = await main.connects
         try await Task.sleep(for: .milliseconds(100))
@@ -94,11 +97,87 @@ import ThalmeshMessaging
         async let suspending: Void = runtime.suspend()
         try await Task.sleep(for: .milliseconds(100))
         #expect(await main.closes == 0)
-        await main.releaseConnects()
+        await main.releaseAll()
         await suspending
-        #expect(await outcome != .accepted)
+        #expect(await outcome == Self.unknownNode)
         #expect(await main.closes >= 1)
         await runtime.stop()
+    }
+
+    @Test func aResumeDuringASuspendThatWaitsIsNotUndoneByIt() async throws {
+        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let runtime = try await fixture.runningRuntime()
+        let main = try #require(fixture.main)
+        await main.holdConnects()
+        async let outcome = FakeTransport.$holdsHere.withValue(true) { await runtime.send(body, to: "node-b") }
+        #expect(await eventually { await main.heldConnects == 1 })
+        async let suspending: Void = runtime.suspend()
+        try await Task.sleep(for: .milliseconds(50))
+        async let resuming: Void = runtime.resume()
+        try await Task.sleep(for: .milliseconds(50))
+        let pulls = fixture.pulls.count
+        await main.releaseAll()
+        await suspending
+        await resuming
+        #expect(await outcome == Self.unknownNode)
+        #expect(await runtime.active)
+        #expect(await runtime.clientRunning)
+        #expect(await eventually { fixture.pulls.count == pulls + 2 })
+        let fetches = await main.fetches
+        #expect(await eventually { await main.fetches > fetches })
+        #expect(await runtime.send(body, to: "node-b") == Self.unknownNode)
+        await runtime.stop()
+    }
+
+    @Test func aRosterPullUnderWayIsCancelledBySuspendAndStop() async throws {
+        let fixture = try MeshRuntimeFixture(rounds: 1)
+        fixture.holdPulls()
+        let runtime = try fixture.factory.makeRuntime(for: fixture.scope)
+        await runtime.start()
+        #expect(await eventually { await fixture.pulls.first?.heldConnects == 1 })
+        let clock = ContinuousClock()
+        let took = await clock.measure { await runtime.suspend() }
+        #expect(took < .seconds(2))
+        #expect(fixture.pulls.count == 1)
+        #expect(await fixture.pulls.first?.closes == 1)
+        #expect(await fixture.main?.closes ?? 0 >= 1)
+        await runtime.resume()
+        #expect(await eventually { await fixture.pulls.last?.heldConnects == 1 })
+        let stopping = await clock.measure { await runtime.stop() }
+        #expect(stopping < .seconds(2))
+        #expect(await fixture.main?.closes ?? 0 >= 2)
+    }
+
+    @Test func anEpochPublishUnderWayIsCancelledByStop() async throws {
+        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let runtime = try fixture.factory.makeRuntime(for: fixture.scope)
+        let main = try #require(fixture.main)
+        await main.holdPuts()
+        await runtime.start()
+        #expect(await eventually { await main.heldPuts == 1 })
+        let took = await ContinuousClock().measure { await runtime.stop() }
+        #expect(took < .seconds(2))
+        #expect(await main.closes >= 1)
+        #expect(await main.heldPuts == 0)
+    }
+
+    @Test func aSecondStopWaitsForTheFirst() async throws {
+        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let runtime = try await fixture.runningRuntime()
+        let main = try #require(fixture.main)
+        await main.holdConnects()
+        async let outcome = FakeTransport.$holdsHere.withValue(true) { await runtime.send(body, to: "node-b") }
+        #expect(await eventually { await main.heldConnects == 1 })
+        async let first: Void = runtime.stop()
+        try await Task.sleep(for: .milliseconds(50))
+        let second = Task { await runtime.stop() }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await main.closes == 0)
+        await main.releaseAll()
+        await second.value
+        #expect(await main.closes >= 1)
+        await first
+        #expect(await outcome == Self.unknownNode)
     }
 
     @Test func aSecondStatesCallEndsTheFirstStream() async throws {

@@ -31,6 +31,9 @@ extension ScopeRuntime: MeshSession {
         sendsInFlight += 1
         defer { sendEnded() }
         if await parts.rosters.current == nil {
+            guard active else {
+                return .refused(stopped ? MeshSendOutcome.stopped : MeshSendOutcome.notRunning)
+            }
             do {
                 await parts.client.setRoster(try await parts.rosters.refresh(now: timing.now()))
             } catch {

@@ -20,6 +20,7 @@ final class MeshRuntimeFixture: @unchecked Sendable {
     let scope: PairedScope
     private let lock = NSLock()
     private var made: [FakeTransport] = []
+    private var holdingPulls = false
 
     init(failing: Bool = false, hubCA: Data? = HubCAFixture.pem, rounds: Int = 3, parking: Bool = false) throws {
         self.failing = failing
@@ -78,9 +79,18 @@ final class MeshRuntimeFixture: @unchecked Sendable {
         lock.withLock { made.filter { $0.hubs.count == 1 } }
     }
 
+    /// Makes the connects of the roster pulls wait until `releaseAll()` of their transport.
+    func holdPulls() {
+        lock.withLock { holdingPulls = true }
+    }
+
     private func make(_ hubs: [URL]) -> FakeTransport {
-        let transport = FakeTransport(hubs: hubs, failing: failing)
-        lock.withLock { made.append(transport) }
+        let transport = lock.withLock {
+            let transport = FakeTransport(
+                hubs: hubs, failing: failing, holdingEveryConnect: holdingPulls && hubs.count == 1)
+            made.append(transport)
+            return transport
+        }
         return transport
     }
 }

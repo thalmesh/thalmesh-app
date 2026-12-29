@@ -30,6 +30,7 @@ public actor ScopeRuntime {
     private var drainWaiters: [CheckedContinuation<Void, Never>] = []
     private var upkeep: Task<Void, Never>?
     private var watcher: Task<Void, Never>?
+    private var lifecycle: Task<Void, Never>?
 
     init(parts: ScopeParts, timing: MeshRuntimeTiming) {
         self.parts = parts
@@ -40,62 +41,29 @@ public actor ScopeRuntime {
     }
 
     /// Starts the upkeep, which pulls the roster and then starts the client. Does nothing when it runs or after
-    /// `stop()`.
-    public func start() {
-        guard !stopped, upkeep == nil else {
-            return
-        }
-        active = true
-        if watcher == nil {
-            let reports = parts.reports
-            watcher = Task { [weak self] in
-                for await worked in reports {
-                    await self?.note(worked)
-                }
-            }
-        }
-        launchUpkeep()
+    /// `stop()`. `start`, `suspend`, `resume` and `stop` run one after the other in the order they were called,
+    /// so a `resume()` that comes while `suspend()` still waits for a send is not undone by the end of it.
+    public func start() async {
+        await inLifecycle { await $0.begin() }
     }
 
     /// For the app going to the background: ends the upkeep, lets the sends under way finish, sends the waiting
     /// acks and closes the link, whether or not the client ran. Sends are refused until `resume()`.
     public func suspend() async {
-        await windDown()
-        resetState()
-        await parts.client.suspend()
+        await inLifecycle { await $0.pause() }
     }
 
     /// Starts again after `suspend()`: the client at once when a roster is known, and the upkeep, which pulls
     /// the roster first. The state starts at connecting.
     public func resume() async {
-        guard !stopped, upkeep == nil else {
-            return
-        }
-        active = true
-        resetState()
-        if await parts.rosters.current != nil {
-            await startClient()
-        }
-        if active {
-            start()
-        }
+        await inLifecycle { await $0.carryOn() }
     }
 
     /// Ends everything for good: the upkeep, the sends under way, the client, the stores and the session's
-    /// streams. Acks still waiting are not sent; call `suspend()` first for that.
+    /// streams. Acks still waiting are not sent; call `suspend()` first for that. A second call returns when
+    /// the first is done.
     public func stop() async {
-        guard !stopped else {
-            return
-        }
-        stopped = true
-        await windDown()
-        watcher?.cancel()
-        watcher = nil
-        await parts.client.stop()
-        await parts.closeStores()
-        parts.inboundEnd.finish()
-        stateListener?.finish()
-        stateListener = nil
+        await inLifecycle { await $0.end() }
     }
 
     func startClient() async {
@@ -121,6 +89,65 @@ public actor ScopeRuntime {
             drainWaiters.forEach { $0.resume() }
             drainWaiters = []
         }
+    }
+
+    private func inLifecycle(_ work: @escaping @Sendable (ScopeRuntime) async -> Void) async {
+        let previous = lifecycle
+        let task = Task {
+            await previous?.value
+            await work(self)
+        }
+        lifecycle = task
+        await task.value
+    }
+
+    private func begin() {
+        guard !stopped, upkeep == nil else {
+            return
+        }
+        active = true
+        if watcher == nil {
+            let reports = parts.reports
+            watcher = Task { [weak self] in
+                for await worked in reports {
+                    await self?.note(worked)
+                }
+            }
+        }
+        launchUpkeep()
+    }
+
+    private func pause() async {
+        await windDown()
+        resetState()
+        await parts.client.suspend()
+    }
+
+    private func carryOn() async {
+        guard !stopped, upkeep == nil else {
+            return
+        }
+        active = true
+        resetState()
+        if await parts.rosters.current != nil {
+            await startClient()
+        }
+        begin()
+    }
+
+    private func end() async {
+        guard !stopped else {
+            return
+        }
+        stopped = true
+        await windDown()
+        watcher?.cancel()
+        watcher = nil
+        await parts.client.stop()
+        await parts.closeStores()
+        parts.inboundEnd.finish()
+        stateListener?.finish()
+        stateListener = nil
     }
 
     /// Starts the upkeep loop. It holds the runtime only while a round runs, so a dropped runtime ends it.
