@@ -47,6 +47,22 @@ public struct ScopeFolder: Sendable {
         try FileManager.default.removeItem(at: url)
     }
 
+    /// Deletes the scope folders in `base` that belong to none of `scopes`. Only folders named like a scope folder
+    /// (64 lowercase hex digits) are touched, and only directly inside `base`.
+    static func sweep(base: URL, keeping scopes: Set<String>) throws {
+        let kept = Set(scopes.map(name(of:)))
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: base.path) else {
+            return
+        }
+        for entry in entries where isScopeFolderName(entry) && !kept.contains(entry) {
+            try FileManager.default.removeItem(at: base.appendingPathComponent(entry, isDirectory: true))
+        }
+    }
+
+    private static func isScopeFolderName(_ name: String) -> Bool {
+        name.count == 64 && name.allSatisfy { $0.isHexDigit && !$0.isUppercase }
+    }
+
     /// The file `name` in the folder.
     func file(_ name: String) -> URL {
         url.appendingPathComponent(name)

@@ -6,4 +6,7 @@ public protocol ScopeMeshMaker: Sendable {
 
     /// Deletes everything the scope keeps on disk. Call it after the mesh was stopped.
     func deleteFiles(of scope: String) throws
+
+    /// Deletes the files of every scope not in `scopes`, which a failed `deleteFiles(of:)` may have left behind.
+    func deleteFiles(keeping scopes: Set<String>) throws
 }

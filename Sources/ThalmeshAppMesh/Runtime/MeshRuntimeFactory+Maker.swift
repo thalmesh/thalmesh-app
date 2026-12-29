@@ -7,4 +7,8 @@ extension MeshRuntimeFactory: ScopeMeshMaker {
     public func deleteFiles(of scope: String) throws {
         try ScopeFolder(base: base, scope: scope).delete()
     }
+
+    public func deleteFiles(keeping scopes: Set<String>) throws {
+        try ScopeFolder.sweep(base: base, keeping: scopes)
+    }
 }

@@ -9,7 +9,8 @@ enum MeshLinkProblem {
     /// removing it and pairing again.
     static func text(for error: Error) -> String {
         guard let error = error as? MeshRuntimeError else {
-            return "Cannot connect: \(error.localizedDescription) Remove the host and pair again if this stays."
+            let reason = error.localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            return "Cannot connect: \(reason). Remove the host and pair again if this stays."
         }
         switch error {
         case .noHubCA:

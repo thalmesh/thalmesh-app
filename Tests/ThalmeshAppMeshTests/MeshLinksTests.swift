@@ -11,8 +11,14 @@ import ThalmeshAppCore
     private let model = AppModel(cache: MemoryLineCache())
     private let paired = PairedScopes()
 
-    private func keeper(failing: Set<String> = [], recovered: Set<String> = []) -> MeshLinks {
-        let maker = FakeMeshMaker(log: log, failing: failing, recovered: recovered)
+    private func keeper(
+        failing: Set<String> = [],
+        recovered: Set<String> = [],
+        gate: MakeGate? = nil,
+        slowSuspend: Bool = false
+    ) -> MeshLinks {
+        let maker = FakeMeshMaker(
+            log: log, failing: failing, recovered: recovered, gate: gate, slowSuspend: slowSuspend)
         let paired = paired
         return MeshLinks(model: model, maker: maker, scopes: { paired.list })
     }
@@ -31,7 +37,7 @@ import ThalmeshAppCore
         let keeper = keeper()
         await keeper.reconcile()
         await keeper.reconcile()
-        #expect(log.calls == ["make a", "start a"])
+        #expect(log.calls.filter { !$0.hasPrefix("sweep") } == ["make a", "start a"])
     }
 
     @Test func connectsANewScopeAndStopsAndDeletesARemovedOne() async {
@@ -59,20 +65,98 @@ import ThalmeshAppCore
 
     @Test func removingAHostStopsItThenDeletesFilesThenKeys() async throws {
         let store = LoggingSecretStore(log: log)
-        let service = MeshPairingService(
-            store: store, pictures: MemoryAssistantPictureStore(), useSecureEnclave: false,
-            beforeRemoving: { [log] scope in
-                log.add("stop \(scope)")
-                log.add("files \(scope)")
-            })
         try PairedScopeStore(store: store).save(scope("a"))
         try store.set(Data([1]), for: SecretKeys.natsSeed("a"))
-        store.log.add("-")
+        paired.list = [scope("a")]
+        let keeper = keeper()
+        await keeper.reconcile()
+        let service = MeshPairingService(
+            store: store, pictures: MemoryAssistantPictureStore(), useSecureEnclave: false,
+            beforeRemoving: { scope in await keeper.release(scope) })
         try await service.remove(scope: "a")
         let calls = log.calls
-        #expect(Array(calls.suffix(from: calls.firstIndex(of: "-")! + 1).prefix(3)) == ["stop a", "files a", "set paired-scopes"])
-        #expect(calls.last == "delete scope.a.pending")
-        #expect(calls.firstIndex(of: "files a")! < calls.firstIndex(of: "delete scope.a.nats-seed")!)
+        let stop = try #require(calls.lastIndex(of: "stop a"))
+        let files = try #require(calls.lastIndex(of: "files a"))
+        #expect(stop < files)
+        let keyDeletes = calls.indices.filter { calls[$0].hasPrefix("delete scope.a.") }
+        #expect(!keyDeletes.isEmpty)
+        #expect(keyDeletes.allSatisfy { $0 > files })
+    }
+
+    @Test func releaseDuringAMakeWaitsForItThenStopsAndDeletes() async {
+        paired.list = [scope("a")]
+        let gate = MakeGate(holding: ["a"])
+        let keeper = keeper(gate: gate)
+        let pass = Task { await keeper.reconcile() }
+        while !gate.isWaiting("a") { await Task.yield() }
+        let release = Task { await keeper.release("a") }
+        await Task.yield()
+        gate.open("a")
+        await pass.value
+        await release.value
+        #expect(Array(log.calls.suffix(2)) == ["stop a", "files a"])
+        #expect(model.hosts.isEmpty)
+        // The list still holds the scope until its keys are gone; it is not connected again meanwhile.
+        await keeper.reconcile()
+        #expect(model.hosts.isEmpty)
+        #expect(log.calls.filter { $0 == "make a" }.count == 1)
+    }
+
+    @Test func aScopeReleasedMidPassIsNotConnectedByThatPass() async {
+        paired.list = [scope("x"), scope("y")]
+        let gate = MakeGate(holding: ["x"])
+        let keeper = keeper(gate: gate)
+        let pass = Task { await keeper.reconcile() }
+        while !gate.isWaiting("x") { await Task.yield() }
+        let release = Task { await keeper.release("y") }
+        await Task.yield()
+        gate.open("x")
+        await pass.value
+        await release.value
+        #expect(model.hosts.keys.map(\.rawValue) == ["x"])
+        #expect(Array(log.calls.suffix(2)) == ["stop y", "files y"])
+    }
+
+    @Test func aScopeCanBePairedAgainAfterItsRemoval() async {
+        paired.list = [scope("a")]
+        let keeper = keeper()
+        await keeper.reconcile()
+        await keeper.release("a")
+        paired.list = []
+        await keeper.reconcile()
+        paired.list = [scope("a")]
+        await keeper.reconcile()
+        #expect(model.hosts.keys.map(\.rawValue) == ["a"])
+        #expect(log.calls.filter { $0 == "start a" }.count == 2)
+    }
+
+    @Test func everyPassSweepsFoldersOfScopesThatAreNotPaired() async {
+        paired.list = [scope("a"), scope("b")]
+        await keeper().reconcile()
+        #expect(log.calls.last == "sweep a,b")
+    }
+
+    @Test func aQuickSuspendThenResumeLeavesEveryRuntimeResumed() async {
+        paired.list = [scope("a"), scope("b")]
+        let keeper = keeper(slowSuspend: true)
+        await keeper.reconcile()
+        let suspend = Task { await keeper.suspend() }
+        let resume = Task { await keeper.resume() }
+        await suspend.value
+        await resume.value
+        for id in ["a", "b"] {
+            let mine = log.calls.filter { $0.hasSuffix(" \(id)") && ($0.hasPrefix("suspend") || $0.hasPrefix("resume")) }
+            #expect(mine == ["suspend \(id)", "resume \(id)"])
+        }
+    }
+
+    @Test func unreadablePairedListChangesNothing() async {
+        paired.list = [scope("a")]
+        let keeper = MeshLinks(
+            model: model, maker: FakeMeshMaker(log: log), scopes: { throw MeshRuntimeError.noHub })
+        await keeper.reconcile()
+        #expect(log.calls.isEmpty)
+        #expect(model.hosts.isEmpty)
     }
 
     @Test func suspendAndResumeReachEveryMeshOnce() async {
@@ -92,7 +176,7 @@ import ThalmeshAppCore
         await keeper.suspend()
         paired.list = [scope("a")]
         await keeper.reconcile()
-        #expect(log.calls == ["make a", "start a", "suspend a"])
+        #expect(log.calls.filter { !$0.hasPrefix("sweep") } == ["make a", "start a", "suspend a"])
     }
 
     @Test func aScopeThatCannotBeSetUpIsUnavailableAndTheOthersConnect() async {

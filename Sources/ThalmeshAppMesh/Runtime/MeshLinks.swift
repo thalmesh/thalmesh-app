@@ -14,9 +14,13 @@ public final class MeshLinks {
     private let scopes: @Sendable () throws -> [PairedScope]
     private var running: [String: any ScopeMesh] = [:]
     private var unavailable: Set<String> = []
+    /// Scopes released and not yet gone from the paired list: a pass must not connect them again.
+    private var released: Set<String> = []
     private var suspended = false
-    private var reconciling = false
-    private var reconcileAgain = false
+    private var reconcileQueued = false
+    /// Reconciles and releases run one after the other; so do the suspends and resumes.
+    private let passes = SerialTasks()
+    private let lifecycle = SerialTasks()
 
     /// `scopes` reads the paired scopes, for example from `PairedScopeStore.list`.
     public init(
@@ -29,25 +33,27 @@ public final class MeshLinks {
         self.scopes = scopes
     }
 
-    /// Makes the connected hosts match the paired scopes. A call that comes while another runs makes it go round
-    /// once more, so the last state read wins.
+    /// Makes the connected hosts match the paired scopes. It runs after a release or pass still under way. A
+    /// call while one is already waiting its turn joins it: the pass reads the list when it starts.
     public func reconcile() async {
-        guard !reconciling else {
-            reconcileAgain = true
+        guard !reconcileQueued else {
             return
         }
-        reconciling = true
-        repeat {
-            reconcileAgain = false
+        reconcileQueued = true
+        await passes.run { [self] in
+            reconcileQueued = false
             await syncOnce()
-        } while reconcileAgain
-        reconciling = false
+        }
     }
 
-    /// Stops the mesh of `scope` and deletes its files. The pairing service calls it before it deletes the
-    /// scope's keys, so the order of a removal is: runtime, files, keys.
+    /// Stops the mesh of `scope` and deletes its files, after the pass under way. The pairing service calls it
+    /// before it deletes the scope's keys, so the order of a removal is: runtime, files, keys. The scope is not
+    /// connected again until it has left the paired list (and so can be paired anew).
     public func release(_ scope: String) async {
-        await drop(scope)
+        await passes.run { [self] in
+            released.insert(scope)
+            await drop(scope)
+        }
     }
 
     /// For the app going to the background: every runtime sends what is waiting and closes.
@@ -56,7 +62,9 @@ public final class MeshLinks {
             return
         }
         suspended = true
-        await each { await $0.suspend() }
+        await lifecycle.run { [self] in
+            await each { await $0.suspend() }
+        }
     }
 
     /// For the app coming back.
@@ -65,19 +73,32 @@ public final class MeshLinks {
             return
         }
         suspended = false
-        await each { await $0.resume() }
+        await lifecycle.run { [self] in
+            await each { await $0.resume() }
+        }
     }
 
     private func syncOnce() async {
-        guard let wanted = try? scopes() else {
+        let wanted: [PairedScope]
+        do {
+            let read = scopes
+            wanted = try await Task.detached { try read() }.value
+        } catch {
+            ScopeRuntime.log.error("paired scopes not read: \(String(describing: error), privacy: .private)")
             return
         }
         let ids = Set(wanted.map(\.scope))
+        released.formIntersection(ids)
         for id in Set(running.keys).union(unavailable) where !ids.contains(id) {
             await drop(id)
         }
-        for scope in wanted where running[scope.scope] == nil {
+        for scope in wanted where running[scope.scope] == nil && !released.contains(scope.scope) {
             await add(scope)
+        }
+        do {
+            try maker.deleteFiles(keeping: ids)
+        } catch {
+            ScopeRuntime.log.error("old scope files not deleted: \(String(describing: error), privacy: .private)")
         }
     }
 
