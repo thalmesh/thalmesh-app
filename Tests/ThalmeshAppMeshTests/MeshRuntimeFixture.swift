@@ -1,10 +1,12 @@
 import Foundation
+import Testing
 import ThalmeshClient
 import ThalmeshIdentity
 @testable import ThalmeshAppMesh
 
 /// A paired scope with two hubs, its keys in memory, a temporary folder for its files, a clock that the
-/// runtime's timer moves on, and fake transports. The timer ends the upkeep after `rounds` waits.
+/// runtime's timer moves on, and fake transports. After `rounds` waits the timer ends the upkeep, or with
+/// `parking` keeps it waiting until it is cancelled.
 final class MeshRuntimeFixture: @unchecked Sendable {
     static let hubA = PairedHub(
         nodeID: "hub-a", appWebSocketURLs: ["wss://hub-a.example.net/app", "https://hub-a.example.net/"])
@@ -19,9 +21,9 @@ final class MeshRuntimeFixture: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [FakeTransport] = []
 
-    init(failing: Bool = false, hubCA: Data? = HubCAFixture.pem, rounds: Int = 3) throws {
+    init(failing: Bool = false, hubCA: Data? = HubCAFixture.pem, rounds: Int = 3, parking: Bool = false) throws {
         self.failing = failing
-        timer = TestTimer(clock: clock, rounds: rounds)
+        timer = TestTimer(clock: clock, rounds: rounds, parking: parking)
         _ = try NatsUserKey.make(scope: "scope-a", store: secrets)
         _ = try DeviceIdentity(store: secrets, useSecureEnclave: false).makeSigner(scope: "scope-a")
         scope = PairedScope(
@@ -50,6 +52,20 @@ final class MeshRuntimeFixture: @unchecked Sendable {
             base: base,
             timing: timing,
             makeTransport: { [self] config in make(config.hubs.urls) })
+    }
+
+    /// A started runtime that did its first round: the roster is known and the client runs. Use `rounds: 1`.
+    func runningRuntime() async throws -> ScopeRuntime {
+        let runtime = try factory.makeRuntime(for: scope)
+        await runtime.start()
+        let fetching = await eventually { [self] in
+            guard await timer.waits.count == 1, let main = self.main else {
+                return false
+            }
+            return await main.fetches > 0
+        }
+        #expect(fetching)
+        return runtime
     }
 
     /// The client's transport: the one made for every hub.
@@ -83,21 +99,33 @@ final class TestClock: @unchecked Sendable {
     }
 }
 
-/// A timer that returns at once after moving the clock on, and ends the waiting task after `rounds` waits.
+/// A timer that returns at once after moving the clock on. At the `rounds`th wait it ends the waiting task, or
+/// with `parking` waits until the task is cancelled (and counts that).
 actor TestTimer {
     private let clock: TestClock
     private let rounds: Int
+    private let parking: Bool
     private(set) var waits: [Duration] = []
+    private(set) var cancelled = 0
 
-    init(clock: TestClock, rounds: Int) {
+    init(clock: TestClock, rounds: Int, parking: Bool = false) {
         self.clock = clock
         self.rounds = rounds
+        self.parking = parking
     }
 
     func sleep(_ duration: Duration) async throws {
         waits.append(duration)
         clock.advance(duration)
         guard waits.count < rounds else {
+            if parking {
+                do {
+                    try await Task.sleep(for: .seconds(3600))
+                } catch {
+                    cancelled += 1
+                    throw error
+                }
+            }
             throw CancellationError()
         }
         await Task.yield()

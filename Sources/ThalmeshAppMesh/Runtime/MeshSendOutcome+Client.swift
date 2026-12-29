@@ -3,6 +3,8 @@ import ThalmeshClient
 extension MeshSendOutcome {
     /// Said when a message cannot be sealed because no hub gave the scope's roster yet.
     static let noRoster = "The host cannot be reached right now. Try again in a moment."
+    /// Said while the scope's mesh is suspended or not started.
+    static let notRunning = "The host is not connected right now. Try again in a moment."
     /// Said after the scope's mesh was stopped.
     static let stopped = "This host is no longer connected."
 

@@ -2,44 +2,36 @@ import Foundation
 
 /// The runtime's periodic work: the roster, starting the client once there is one, and the epoch key.
 extension ScopeRuntime {
-    /// Rounds until cancelled: every `rosterInterval` once a roster is known, every `retryDelay` before.
-    func runUpkeep() async {
-        while !Task.isCancelled {
-            let known = await upkeepRound()
-            do {
-                try await timing.sleep(known ? timing.rosterInterval : timing.retryDelay)
-            } catch {
-                return
-            }
-        }
-    }
-
     /// One round: a fresh roster for the client, the client started once there is one, and the epoch key
-    /// replaced when due. Returns whether a roster is known.
-    func upkeepRound() async -> Bool {
+    /// published. Returns how long to wait for the next: `rosterInterval` once a roster is known, `retryDelay`
+    /// before.
+    func upkeepRound() async -> Duration {
         let now = timing.now()
         do {
             await parts.client.setRoster(try await parts.rosters.refresh(now: now))
         } catch {
             Self.log.notice("no hub gave the roster: \(String(describing: error), privacy: .private)")
-            if !clientRunning {
+            if !clientRunning, !Task.isCancelled {
                 note(false)
             }
-            return await parts.rosters.current != nil
+            return await parts.rosters.current != nil ? timing.rosterInterval : timing.retryDelay
         }
         guard !Task.isCancelled else {
-            return true
+            return timing.rosterInterval
         }
         await startClient()
-        await rotateIfDue(now: now)
-        return true
+        await rotate(now: now)
+        return timing.rosterInterval
     }
 
-    /// Replaces and publishes the epoch key when due; a failure is tried again next round.
-    private func rotateIfDue(now: Int64) async {
+    /// Publishes the epoch key, which is replaced first when due; a failure is tried again next round.
+    private func rotate(now: Int64) async {
+        guard !Task.isCancelled else {
+            return
+        }
         do {
             try await parts.transport.connect()
-            try await parts.epochs.rotateIfDue(now: now)
+            try await parts.epochs.rotate(now: now)
         } catch {
             Self.log.notice("epoch key not published: \(String(describing: error), privacy: .private)")
         }

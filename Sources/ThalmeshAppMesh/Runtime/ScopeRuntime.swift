@@ -8,7 +8,8 @@ import ThalmeshClient
 ///
 /// `start()` pulls the roster before the client starts, so no mail is judged against an empty roster; until a
 /// hub answers it tries again every `retryDelay`. Then the roster is pulled every `rosterInterval` and on
-/// `resume()`, and the epoch key is replaced when it is 6 hours old. Call `stop()` when done with it.
+/// `resume()`, and the epoch key is published every round and replaced when it is 6 hours old. Sends are taken
+/// only between `start()` or `resume()` and `suspend()` or `stop()`. Call `stop()` when done with it.
 public actor ScopeRuntime {
     static let log = Logger(subsystem: "thalmesh-app", category: "mesh-runtime")
 
@@ -22,7 +23,11 @@ public actor ScopeRuntime {
     var tracker: MeshStateTracker
     var stateListener: AsyncStream<MeshSessionState>.Continuation?
     var clientRunning = false
+    /// Between `start()` or `resume()` and `suspend()` or `stop()`: the client may run and sends are taken.
+    var active = false
     var stopped = false
+    var sendsInFlight = 0
+    private var drainWaiters: [CheckedContinuation<Void, Never>] = []
     private var upkeep: Task<Void, Never>?
     private var watcher: Task<Void, Never>?
 
@@ -40,6 +45,7 @@ public actor ScopeRuntime {
         guard !stopped, upkeep == nil else {
             return
         }
+        active = true
         if watcher == nil {
             let reports = parts.reports
             watcher = Task { [weak self] in
@@ -48,46 +54,43 @@ public actor ScopeRuntime {
                 }
             }
         }
-        upkeep = Task { [weak self] in
-            await self?.runUpkeep()
-        }
+        launchUpkeep()
     }
 
-    /// For the app going to the background: ends the upkeep, sends the waiting acks and closes the link.
+    /// For the app going to the background: ends the upkeep, lets the sends under way finish, sends the waiting
+    /// acks and closes the link, whether or not the client ran. Sends are refused until `resume()`.
     public func suspend() async {
-        upkeep?.cancel()
-        upkeep = nil
-        guard clientRunning else {
-            return
-        }
-        clientRunning = false
+        await windDown()
+        resetState()
         await parts.client.suspend()
     }
 
     /// Starts again after `suspend()`: the client at once when a roster is known, and the upkeep, which pulls
-    /// the roster first.
+    /// the roster first. The state starts at connecting.
     public func resume() async {
         guard !stopped, upkeep == nil else {
             return
         }
+        active = true
+        resetState()
         if await parts.rosters.current != nil {
             await startClient()
         }
-        start()
+        if active {
+            start()
+        }
     }
 
-    /// Ends everything for good: the upkeep, the client, the stores and the session's streams. Acks still
-    /// waiting are not sent; call `suspend()` first for that.
+    /// Ends everything for good: the upkeep, the sends under way, the client, the stores and the session's
+    /// streams. Acks still waiting are not sent; call `suspend()` first for that.
     public func stop() async {
         guard !stopped else {
             return
         }
         stopped = true
-        upkeep?.cancel()
-        upkeep = nil
+        await windDown()
         watcher?.cancel()
         watcher = nil
-        clientRunning = false
         await parts.client.stop()
         await parts.closeStores()
         parts.inboundEnd.finish()
@@ -96,7 +99,7 @@ public actor ScopeRuntime {
     }
 
     func startClient() async {
-        guard !clientRunning, !stopped else {
+        guard active, !clientRunning, !stopped else {
             return
         }
         clientRunning = true
@@ -108,6 +111,57 @@ public actor ScopeRuntime {
         let now = Date(timeIntervalSince1970: Double(timing.now()) / 1000)
         if let next = worked ? tracker.succeeded() : tracker.failed(at: now) {
             stateListener?.yield(next)
+        }
+    }
+
+    /// A send that was counted in is done.
+    func sendEnded() {
+        sendsInFlight -= 1
+        if sendsInFlight == 0 {
+            drainWaiters.forEach { $0.resume() }
+            drainWaiters = []
+        }
+    }
+
+    /// Starts the upkeep loop. It holds the runtime only while a round runs, so a dropped runtime ends it.
+    private func launchUpkeep() {
+        let timing = timing
+        upkeep = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let delay = await self?.upkeepRound() else {
+                    return
+                }
+                do {
+                    try await timing.sleep(delay)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    /// Refuses new sends, ends the upkeep and the pulls and publishes it waits for, and waits for the sends
+    /// under way, so that nothing connects or writes to a store after the client is closed.
+    private func windDown() async {
+        active = false
+        let ending = upkeep
+        upkeep = nil
+        ending?.cancel()
+        await parts.rosters.cancel()
+        await parts.epochs.cancel()
+        await ending?.value
+        while sendsInFlight > 0 {
+            await withCheckedContinuation { drainWaiters.append($0) }
+        }
+        clientRunning = false
+    }
+
+    /// The tracker starts over, so the grace before offline starts fresh.
+    private func resetState() {
+        let before = tracker.state
+        tracker = MeshStateTracker(grace: timing.offlineGrace)
+        if tracker.state != before {
+            stateListener?.yield(tracker.state)
         }
     }
 }

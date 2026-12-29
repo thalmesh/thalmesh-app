@@ -25,8 +25,10 @@ actor RosterKeeper {
     }
 
     /// Pulls every hub and returns the verified union. Throws the last error when no hub answered; the
-    /// current roster then stays.
+    /// current roster then stays. Throws `CancellationError` when the caller was cancelled before it started
+    /// or the refresh was cancelled by `cancel()`.
     func refresh(now: Int64) async throws -> Roster {
+        try Task.checkCancellation()
         if let running {
             return try await running.value
         }
@@ -39,6 +41,7 @@ actor RosterKeeper {
                     records += try await pull(hub)
                     answered = true
                 } catch {
+                    try Task.checkCancellation()
                     lastError = error
                 }
             }
@@ -52,6 +55,11 @@ actor RosterKeeper {
         let fresh = try await task.value
         current = fresh
         return fresh
+    }
+
+    /// Cancels the refresh that runs, so the pulls of its hubs end at once.
+    func cancel() {
+        running?.cancel()
     }
 
     /// The records once each, in the order first seen.

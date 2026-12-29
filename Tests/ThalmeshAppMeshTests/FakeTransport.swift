@@ -3,7 +3,7 @@ import ThalmeshClient
 import ThalmeshMessaging
 
 /// A transport without a network: it connects unless told to fail, pulls nothing, answers roster gets with an
-/// empty roster and roster puts with ok, and counts what it was asked.
+/// empty roster and roster puts with ok, and counts what it was asked. Connects of a task that runs inside `holdsHere` can be held until released.
 actor FakeTransport: MailboxTransport {
     let hubs: [URL]
     private let failing: Bool
@@ -14,6 +14,11 @@ actor FakeTransport: MailboxTransport {
     private(set) var puts = 0
     private(set) var published = 0
     private(set) var closes = 0
+    /// Set around a call to make its connects the ones `holdConnects()` holds, and not the client loop's.
+    @TaskLocal static var holdsHere = false
+    private(set) var flushes = 0
+    private var holding = false
+    private var held: [CheckedContinuation<Void, Never>] = []
 
     init(hubs: [URL], failing: Bool) {
         self.hubs = hubs
@@ -24,8 +29,26 @@ actor FakeTransport: MailboxTransport {
         link
     }
 
-    func connect() throws {
+    /// How many connects wait for `releaseConnects()`.
+    var heldConnects: Int {
+        held.count
+    }
+
+    func holdConnects() {
+        holding = true
+    }
+
+    func releaseConnects() {
+        holding = false
+        held.forEach { $0.resume() }
+        held = []
+    }
+
+    func connect() async throws {
         connects += 1
+        if holding, Self.holdsHere {
+            await withCheckedContinuation { held.append($0) }
+        }
         guard !failing else {
             throw ThalmeshClientError.noHubReachable(scope: "scope-a", cause: nil)
         }
@@ -58,7 +81,9 @@ actor FakeTransport: MailboxTransport {
         return Data()
     }
 
-    func flush() {}
+    func flush() {
+        flushes += 1
+    }
 
     func returnHome() -> Bool {
         false

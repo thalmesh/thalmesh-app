@@ -7,8 +7,11 @@ extension ScopeRuntime: MeshSession {
         parts.inbound
     }
 
+    /// The state now and each change. A second call ends the stream of the first.
     public func states() -> AsyncStream<MeshSessionState> {
         let (stream, continuation) = AsyncStream.makeStream(of: MeshSessionState.self)
+        stateListener?.finish()
+        stateListener = nil
         continuation.yield(tracker.state)
         if stopped {
             continuation.finish()
@@ -19,17 +22,23 @@ extension ScopeRuntime: MeshSession {
     }
 
     /// Hands `body` to the outbox. Before the first roster it pulls one, since a message is sealed to the
-    /// node's key that the roster names.
+    /// node's key that the roster names. Refused unless the runtime runs: a send opens the link, which
+    /// `suspend()` and `stop()` closed. `suspend()` and `stop()` wait for a send under way.
     public func send(_ body: TMBody, to node: String) async -> MeshSendOutcome {
-        guard !stopped else {
-            return .refused(MeshSendOutcome.stopped)
+        guard active else {
+            return .refused(stopped ? MeshSendOutcome.stopped : MeshSendOutcome.notRunning)
         }
+        sendsInFlight += 1
+        defer { sendEnded() }
         if await parts.rosters.current == nil {
             do {
                 await parts.client.setRoster(try await parts.rosters.refresh(now: timing.now()))
             } catch {
                 return .refused(MeshSendOutcome.noRoster)
             }
+        }
+        guard active else {
+            return .refused(stopped ? MeshSendOutcome.stopped : MeshSendOutcome.notRunning)
         }
         do {
             try await parts.client.send(body, to: node)
