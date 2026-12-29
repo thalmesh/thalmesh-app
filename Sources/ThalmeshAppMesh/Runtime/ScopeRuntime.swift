@@ -118,6 +118,10 @@ public actor ScopeRuntime {
     }
 
     private func pause() async {
+        // After a stop the client and the stores are closed: a suspend has nothing left to flush.
+        guard !stopped else {
+            return
+        }
         await windDown()
         resetState()
         await parts.client.suspend()

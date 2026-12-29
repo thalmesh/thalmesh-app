@@ -180,6 +180,18 @@ import ThalmeshMessaging
         #expect(await outcome == Self.unknownNode)
     }
 
+    @Test func aSuspendAfterAStopTouchesNothing() async throws {
+        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let runtime = try await fixture.runningRuntime()
+        let main = try #require(fixture.main)
+        await runtime.stop()
+        let flushes = await main.flushes
+        let connects = await main.connects
+        await runtime.suspend()
+        #expect(await main.flushes == flushes)
+        #expect(await main.connects == connects)
+    }
+
     @Test func aSecondStatesCallEndsTheFirstStream() async throws {
         let fixture = try MeshRuntimeFixture()
         let runtime = try fixture.factory.makeRuntime(for: fixture.scope)
