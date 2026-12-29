@@ -26,10 +26,16 @@ struct PermissionCardView: View {
             details
         } actions: {
             VStack(alignment: .leading, spacing: 8) {
-                buttons(choices)
-                Text(finePrint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let reason = request.unavailableReason {
+                    Text(reason)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    buttons(choices)
+                    Text(finePrint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .alert(

@@ -52,7 +52,7 @@ extension ChatFeed {
 
     static func delivery(after error: SendError) -> Delivery {
         switch error {
-        case .refused(let reason):
+        case .refused(let reason), .unavailable(let reason):
             return .failed(reason: reason)
         case .offline:
             return .failed(reason: "Not connected. Send it again when the host is back.")

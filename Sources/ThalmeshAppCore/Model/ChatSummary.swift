@@ -1,7 +1,7 @@
 import Foundation
 
 /// A row of the chats list.
-public struct ChatSummary: Hashable, Sendable, Identifiable {
+public struct ChatSummary: Hashable, Sendable, Identifiable, Codable {
     public let id: ChatID
     /// The agent's or the assistant's name.
     public var title: String

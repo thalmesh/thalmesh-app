@@ -1,5 +1,5 @@
 /// How long an allowed permission lasts.
-public enum PermissionLength: Hashable, Sendable {
+public enum PermissionLength: Hashable, Sendable, Codable {
     case once
     case minutes(Int)
 
