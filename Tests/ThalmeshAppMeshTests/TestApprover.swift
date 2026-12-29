@@ -11,8 +11,11 @@ struct TestApprover {
     let root = SoftwareSigner()
     let admin = SoftwareSigner()
     let records: [TMSignedRecord]
+    /// The hub CA the bundles carry, nil for none.
+    let hubCAPem: Data?
 
-    init(appURLs: [String] = [Self.hubURL]) throws {
+    init(appURLs: [String] = [Self.hubURL], hubCAPem: Data? = nil) throws {
+        self.hubCAPem = hubCAPem
         let root = self.root
         let admin = self.admin
         let hub = SoftwareSigner()
@@ -54,7 +57,8 @@ struct TestApprover {
         let r = try #require(Base64URL.decode(requestText))
         let (q, sas) = try approval.finish(reveal: r)
         let node = try ApproverRecords.nodeRecord(admin: admin, request: q, grant: Grant(enrolledAtUnixMs: 1))
-        let sb = try ApproverRecords.bundle(admin: admin, root: root.publicKey, node: node, records: records, caHint: "")
+        let sb = try ApproverRecords.bundle(
+            admin: admin, root: root.publicKey, node: node, records: records, caHint: "", hubCAPem: hubCAPem)
         return (sas, Base64URL.encode(try sb.serializedData()))
     }
 }

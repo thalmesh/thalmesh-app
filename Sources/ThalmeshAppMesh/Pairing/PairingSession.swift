@@ -143,6 +143,7 @@ public struct PairingSession: Sendable {
             nodeID: node.nodeID,
             mailbox: node.mailbox,
             natsUser: node.natsUser,
-            hubs: hubs)
+            hubs: hubs,
+            hubCAPem: joined.hubCAPem)
     }
 }

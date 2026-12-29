@@ -15,6 +15,9 @@ public struct PairedScope: Codable, Equatable, Sendable {
     public var natsUser: String
     /// The scope's hubs in preference order, each with at least one `wss://` URL.
     public var hubs: [PairedHub]
+    /// The hub CA the bundle carried, as plain PEM checked by the identity library: the only trust anchor for the
+    /// hubs. Nil when the bundle had none, and for scopes saved before the app kept it.
+    public var hubCAPem: Data?
 
     public init(
         scope: String,
@@ -22,7 +25,8 @@ public struct PairedScope: Codable, Equatable, Sendable {
         nodeID: String,
         mailbox: String,
         natsUser: String,
-        hubs: [PairedHub]
+        hubs: [PairedHub],
+        hubCAPem: Data? = nil
     ) {
         self.scope = scope
         self.rootPublicKey = rootPublicKey
@@ -30,5 +34,6 @@ public struct PairedScope: Codable, Equatable, Sendable {
         self.mailbox = mailbox
         self.natsUser = natsUser
         self.hubs = hubs
+        self.hubCAPem = hubCAPem
     }
 }

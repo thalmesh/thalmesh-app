@@ -5,13 +5,13 @@ import ThalmeshAppUI
 
 @main
 struct ThalmeshMacApp: App {
-    @State private var model = AppBootstrap.makeModel()
+    @State private var session = AppSession()
     @State private var lock = AppLock(enabled: !AppBootstrap.isUITesting, awayStartsWhenInactive: true)
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RootView(model: model, gate: BiometricApprovalGate(), lock: lock, coversWhenInactive: false)
+            RootView(session: session, gate: BiometricApprovalGate(), lock: lock, coversWhenInactive: false)
                 .frame(minWidth: 480, minHeight: 360)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     lock.appActiveChanged(false)
@@ -28,7 +28,9 @@ struct ThalmeshMacApp: App {
                 if lock.isLocked {
                     LockCover(message: lock.failure) { await lock.unlock() }
                 } else {
-                    HostsSettingsView(model: model)
+                    HostsSettingsView(model: session.model, pairing: session.pairing) { count in
+                        session.hostsChanged(count: count)
+                    }
                 }
             }
             .frame(minWidth: 420, minHeight: 280)

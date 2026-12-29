@@ -2,3 +2,5 @@
 // Base.xcconfig includes that file last, so what you set here wins.
 DEVELOPMENT_TEAM = YOURTEAMID
 APP_ID_PREFIX = com.yourcompany
+// The Mac app's Keychain group; it needs the team above. Leave it out for a build without a team.
+THALMESH_MAC_ENTITLEMENTS = Config/ThalmeshMac.entitlements

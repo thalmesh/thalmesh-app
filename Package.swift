@@ -3,7 +3,7 @@ import PackageDescription
 
 // The app's libraries. ThalmeshAppCore holds the models, the stores and the port to a host (`HostLink`); the
 // screens and the Thalmesh adapter build on it. ThalmeshAppMesh is the device side of pairing over the Thalmesh
-// libraries. The iOS and macOS apps are thin shells over these.
+// libraries, behind Core's `PairingService`. The iOS and macOS apps are thin shells over these.
 let package = Package(
     name: "ThalmeshApp",
     platforms: [.macOS(.v14), .iOS(.v17)],
@@ -14,7 +14,7 @@ let package = Package(
     ],
     dependencies: [
         // Pinned by revision: the Thalmesh libraries have no release yet.
-        .package(url: "https://github.com/thalmesh/thalmesh.git", revision: "d6ca94db30b4bca007f2c2470006c6dd0829e1f5"),
+        .package(url: "https://github.com/thalmesh/thalmesh.git", revision: "16aac38faef0bf6ce9ab059c55112aa499d572e9"),
         // Both already dependencies of the package above, at these pins; named here because the app makes its own
         // NATS user nkey and reads the pairing messages. Keep the messaging revision equal to thalmesh's.
         .package(url: "https://github.com/thalmesh/thalmesh-messaging.git", revision: "478e8d4091c8650ff549bedd69569760ab22a63f"),

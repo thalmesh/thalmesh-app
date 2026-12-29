@@ -8,11 +8,21 @@ import ThalmeshAppCore
 public struct AppShell: View {
     private let model: AppModel
     private let gate: ApprovalGate
+    private let pairing: any PairingService
+    private let onHostsChanged: (Int) -> Void
     @State private var selection: ChatID?
 
-    public init(model: AppModel, gate: ApprovalGate) {
+    /// `onHostsChanged` hears how many hosts are paired after each change in the Hosts tab.
+    public init(
+        model: AppModel,
+        gate: ApprovalGate,
+        pairing: any PairingService,
+        onHostsChanged: @escaping (Int) -> Void = { _ in }
+    ) {
         self.model = model
         self.gate = gate
+        self.pairing = pairing
+        self.onHostsChanged = onHostsChanged
     }
 
     public var body: some View {
@@ -22,7 +32,7 @@ public struct AppShell: View {
                 .tabItem { Label("Chats", systemImage: "bubble.left.and.bubble.right") }
             ThingsPlaceholderView()
                 .tabItem { Label("Things", systemImage: "checklist") }
-            HostsPlaceholderView(model: model)
+            HostsScreen(model: model, pairing: pairing, onHostsChanged: onHostsChanged)
                 .tabItem { Label("Hosts", systemImage: "server.rack") }
         }
         .tint(Theme.accent)

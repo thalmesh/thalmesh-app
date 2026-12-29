@@ -1,17 +1,70 @@
 import SwiftUI
 import ThalmeshAppCore
 
-/// The hosts for a Mac's Settings window: the connected hosts with their state in words. The app puts it in
-/// a `Settings` scene.
+/// The hosts for a Mac's Settings window: the hosts with their state in words, Remove for each paired host
+/// (after asking), and Add host to pair with another. The app puts it in a `Settings` scene.
 public struct HostsSettingsView: View {
     private let model: AppModel
+    @State private var paired: PairedHosts
+    @State private var isPairing = false
+    @State private var removing: PairedHostItem?
 
-    public init(model: AppModel) {
+    /// `onHostsChanged` hears how many hosts are paired after each change.
+    public init(
+        model: AppModel,
+        pairing: any PairingService,
+        onHostsChanged: @escaping (Int) -> Void = { _ in }
+    ) {
         self.model = model
+        _paired = State(initialValue: PairedHosts(service: pairing, onChange: onHostsChanged))
     }
 
     public var body: some View {
-        HostsListView(model: model)
-            .frame(minWidth: 420, minHeight: 240)
+        let now = Date()
+        VStack(alignment: .leading, spacing: 12) {
+            List {
+                ForEach(model.hosts.values.sorted { $0.name < $1.name }) { host in
+                    let state = HostStatusText.text(for: host.state, now: now)
+                    HostRow(
+                        name: host.name,
+                        detail: "\(host.detail) · \(state)",
+                        dot: HostStatusText.color(for: host.state))
+                }
+                ForEach(paired.items) { host in
+                    HStack {
+                        HostRow(name: host.scope, detail: "\(host.address) · \(host.stateText) · \(host.hubCAText)")
+                        Button("Remove") { removing = host }
+                            .accessibilityLabel("Remove \(host.scope)")
+                            .accessibilityIdentifier("host-remove-\(host.scope)")
+                    }
+                }
+            }
+            PairingErrorText(text: paired.error)
+            HStack {
+                Spacer()
+                Button("Add host") { isPairing = true }
+                    .accessibilityIdentifier("hosts-add")
+            }
+        }
+        .padding()
+        .frame(minWidth: 420, minHeight: 240)
+        .task { await paired.reload() }
+        .sheet(isPresented: $isPairing) {
+            PairingFlowView(service: paired.service) { _ in
+                isPairing = false
+                Task { await paired.reload() }
+            }
+        }
+        .confirmationDialog(
+            "Remove \(removing?.scope ?? "")?",
+            isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
+            presenting: removing
+        ) { host in
+            Button("Remove", role: .destructive) {
+                Task { await paired.remove(host) }
+            }
+        } message: { _ in
+            Text("This Mac forgets the host and deletes its keys for it. Pair again to come back.")
+        }
     }
 }
