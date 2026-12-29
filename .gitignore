@@ -6,4 +6,4 @@ DerivedData/
 build/
 .DS_Store
 # A builder's private signing settings.
-App/Signing.local.xcconfig
+App/Config/Signing.local.xcconfig

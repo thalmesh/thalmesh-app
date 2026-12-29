@@ -1,20 +1,34 @@
 import SwiftUI
 import ThalmeshAppCore
 
-/// A round avatar with the chat's initial. The assistant gets a teal gradient disc; the others a colour taken
+/// A round avatar with the chat's initial. The assistant gets the app's `assistantImage`, or a teal gradient disc; the others a colour taken
 /// from their id. The initial repeats the title, so the disc is hidden from VoiceOver.
 struct Avatar: View {
     let title: String
     let chat: ChatID
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 44
 
+    @Environment(\.assistantImage) private var assistantImage
+
     var body: some View {
-        Text(title.prefix(1).uppercased())
-            .font(.headline)
-            .foregroundStyle(.white)
+        content
             .frame(width: size, height: size)
-            .background(disc, in: Circle())
+            .clipShape(Circle())
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var content: some View {
+        if chat.isAssistant, let assistantImage {
+            assistantImage
+                .resizable()
+                .scaledToFill()
+        } else {
+            Text(title.prefix(1).uppercased())
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(disc)
+        }
     }
 
     private var disc: AnyShapeStyle {

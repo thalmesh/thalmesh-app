@@ -22,6 +22,7 @@ struct ChatComposer: View {
                 .background(Theme.panel, in: RoundedRectangle(cornerRadius: 22))
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.outline))
                 .onSubmit(send)
+                .accessibilityIdentifier("composer")
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .font(.headline)
@@ -32,6 +33,7 @@ struct ChatComposer: View {
             .buttonStyle(.plain)
             .disabled(!canSend)
             .accessibilityLabel("Send")
+            .accessibilityIdentifier("composer-send")
         }
         .padding(.horizontal, 10)
     }
