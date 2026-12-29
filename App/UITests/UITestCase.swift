@@ -5,10 +5,15 @@ import XCTest
 class UITestCase: XCTestCase {
     var app: XCUIApplication!
 
+    /// The app's launch arguments; a test class that starts elsewhere adds its own.
+    var launchArguments: [String] {
+        ["-uiTesting"]
+    }
+
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"]
+        app.launchArguments = launchArguments
         app.launch()
     }
 

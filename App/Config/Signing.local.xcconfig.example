@@ -2,3 +2,6 @@
 // Base.xcconfig includes that file last, so what you set here wins.
 DEVELOPMENT_TEAM = YOURTEAMID
 APP_ID_PREFIX = com.yourcompany
+// A Mac build signed to run locally (no team) cannot carry the Keychain group: uncomment this to build it
+// anyway. Without the group the app cannot use the Keychain, so pairing fails with a Keychain error.
+// THALMESH_MAC_ENTITLEMENTS =

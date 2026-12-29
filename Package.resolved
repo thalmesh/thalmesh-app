@@ -1,5 +1,5 @@
 {
-  "originHash" : "e4a1b471004743f2137b80263073563aa7b356b64b5012dd28fc102c535f3a85",
+  "originHash" : "03d140606a3bc1a9acfb8aca5356a3151d14651b0a64f97df382b15b402ab46b",
   "pins" : [
     {
       "identity" : "base32",
@@ -114,7 +114,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/thalmesh/thalmesh.git",
       "state" : {
-        "revision" : "d6ca94db30b4bca007f2c2470006c6dd0829e1f5"
+        "revision" : "16aac38faef0bf6ce9ab059c55112aa499d572e9"
       }
     },
     {

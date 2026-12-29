@@ -15,7 +15,8 @@ Secure Enclave of the device.
 |---|---|
 | `App` | The iPhone and Mac app shells (Xcode project, shared code, UI tests, build settings) |
 | `scripts` | Build and UI test scripts for the apps |
-| `Sources/ThalmeshAppUI` | The screens: chats list, chat, cards, app shell, lock cover |
+| `Sources/ThalmeshAppUI` | The screens: chats list, chat, cards, app shell, lock cover, first run, pairing, hosts |
+| `Sources/ThalmeshAppMesh` | The device side of pairing: identity keys, the paste-the-codes join, the Keychain |
 | `Sources/ThalmeshAppCore` | Models, stores and `HostLink`, the app's port to one host; `DemoHost`, an in-app host with invented content |
 | `Tests/ThalmeshAppCoreTests` | Tests of the core, run with `swift test` |
 
@@ -37,8 +38,10 @@ scripts/ios-test.sh [TestName]  # UI tests on the iPhone 17 simulator, headless
 scripts/mac-build.sh            # Mac app, unsigned
 ```
 
-Open `App/ThalmeshApp.xcodeproj` in Xcode to run it. The app connects a demo host built into it; launch a Debug
-build with `-uiTesting` for the fast, unlocked variant the UI tests use (Debug only: a release build ignores it).
+Open `App/ThalmeshApp.xcodeproj` in Xcode to run it. The first launch asks to pair with a host (by pasting the
+codes of the host's pairing command) or to look around with a demo host built into the app. Launch a Debug build
+with `-uiTesting` for the fast, unlocked demo the UI tests use, and add `-uiTestingFirstRun` to start at pairing
+against a demo pairing (Debug only: a release build ignores both).
 
 ## Signing
 

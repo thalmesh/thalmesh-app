@@ -4,4 +4,8 @@ APP_ID_PREFIX = org.example
 PRODUCT_BUNDLE_IDENTIFIER = $(APP_ID_PREFIX).thalmesh.app
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic
+// The Keychain group the app keeps its keys in (the data protection Keychain). A Mac build signed without a team
+// cannot carry it: set THALMESH_MAC_ENTITLEMENTS empty in Signing.local.xcconfig for such a build.
+THALMESH_IOS_ENTITLEMENTS = Config/ThalmeshPhone.entitlements
+THALMESH_MAC_ENTITLEMENTS = Config/ThalmeshMac.entitlements
 #include? "Signing.local.xcconfig"

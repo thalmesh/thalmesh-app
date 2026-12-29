@@ -4,12 +4,12 @@ import ThalmeshAppCore
 private let demo = HostID("demo")
 
 #Preview("Chats list, light") {
-    DemoModelView { AppShell(model: $0, gate: AlwaysApprove()) }
+    DemoModelView { AppShell(model: $0, gate: AlwaysApprove(), pairing: DemoPairingService()) }
         .preferredColorScheme(.light)
 }
 
 #Preview("Chats list, dark") {
-    DemoModelView { AppShell(model: $0, gate: AlwaysApprove()) }
+    DemoModelView { AppShell(model: $0, gate: AlwaysApprove(), pairing: DemoPairingService()) }
         .preferredColorScheme(.dark)
 }
 
@@ -53,4 +53,20 @@ private let demo = HostID("demo")
         NavigationStack { ChatScreen(model: model, chat: .assistant(on: demo), gate: AlwaysApprove()) }
     }
     .preferredColorScheme(.dark)
+}
+
+#Preview("First run") {
+    FirstRunView(service: DemoPairingService(), resumes: false, onPaired: {}, onDemo: {})
+}
+
+#Preview("Pairing flow") {
+    PairingFlowView(service: DemoPairingService()) { _ in }
+}
+
+#Preview("Hosts") {
+    DemoModelView { model in
+        HostsScreen(
+            model: model,
+            pairing: DemoPairingService(hosts: [PairedHostItem(scope: "home", address: "hub.example.net:443")]))
+    }
 }

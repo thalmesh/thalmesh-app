@@ -1,11 +1,11 @@
 import SwiftUI
-import ThalmeshAppCore
 import ThalmeshAppUI
 
-/// The app's shell under the lock cover. On the iPhone a privacy cover also hides it in the app switcher.
-/// The scene phase that drives the lock is read once, by the app, not here: every window shows the same lock.
+/// The app's shell, or the first run screen while no host is paired, under the lock cover. On the iPhone a
+/// privacy cover also hides it in the app switcher. The scene phase that drives the lock is read once, by the
+/// app, not here: every window shows the same lock.
 struct RootView: View {
-    let model: AppModel
+    let session: AppSession
     let gate: ApprovalGate
     let lock: AppLock
     let coversWhenInactive: Bool
@@ -13,7 +13,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            AppShell(model: model, gate: gate)
+            content
                 .disabled(lock.isLocked)
                 .accessibilityHidden(lock.isLocked)
                 .safeAreaInset(edge: .top, spacing: 0) { passcodeNotice }
@@ -24,6 +24,22 @@ struct RootView: View {
             }
         }
         .environment(\.assistantImage, Image("AssistantAvatar"))
+        .task { await session.load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch session.phase {
+        case .loading:
+            Color.clear
+        case .firstRun:
+            FirstRunView(
+                service: session.pairing,
+                resumes: session.resumesPairing,
+                onPaired: session.paired,
+                onDemo: session.chooseDemo)
+        case .shell:
+            AppShell(model: session.model, gate: gate, pairing: session.pairing)
+        }
     }
 
     @ViewBuilder private var passcodeNotice: some View {
