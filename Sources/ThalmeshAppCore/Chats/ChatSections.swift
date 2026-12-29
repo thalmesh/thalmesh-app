@@ -27,8 +27,9 @@ public struct ChatSections: Hashable, Sendable {
         case (nil, .some):
             return false
         default:
-            if a.title != b.title {
-                return a.title.localizedStandardCompare(b.title) == .orderedAscending
+            let byTitle = a.title.localizedStandardCompare(b.title)
+            if byTitle != .orderedSame {
+                return byTitle == .orderedAscending
             }
             return a.id.description < b.id.description
         }

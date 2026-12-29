@@ -24,26 +24,44 @@ public actor DemoHost: HostLink {
         open = [question.id: question.chat, permission.id: permission.chat]
     }
 
-    public nonisolated func events() -> AsyncStream<HostEvent> {
-        AsyncStream { continuation in
-            let key = UUID()
-            Task { await self.attach(key, continuation) }
-            continuation.onTermination = { _ in
-                Task { await self.detach(key) }
-            }
+    public func events() -> AsyncStream<HostEvent> {
+        let (stream, continuation) = AsyncStream.makeStream(of: HostEvent.self)
+        let key = UUID()
+        attach(key, continuation)
+        // Runs after attach: the stream exists only now.
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.detach(key) }
         }
+        return stream
+    }
+
+    /// Ends every event stream.
+    public func stop() {
+        for continuation in listeners.values {
+            continuation.finish()
+        }
+        listeners = [:]
     }
 
     public func lines(in chat: ChatID, before: LineID?, limit: Int) async throws -> LinePage {
         let all = lines[chat] ?? []
-        let end = before.flatMap { id in all.firstIndex { $0.id == id } } ?? all.count
-        let start = max(0, end - max(limit, 0))
+        var end = all.count
+        if let before {
+            guard let index = all.firstIndex(where: { $0.id == before }) else {
+                return LinePage(lines: [], hasOlder: false)
+            }
+            end = index
+        }
+        let start = max(0, end - max(limit, 1))
         return LinePage(lines: Array(all[start..<end]), hasOlder: start > 0)
     }
 
     public func send(_ line: OutgoingLine) async throws {
         guard chats.contains(where: { $0.id == line.chat }) else {
             throw SendError.refused("This chat has ended.")
+        }
+        if lines[line.chat]?.contains(where: { $0.id == line.id }) == true {
+            return
         }
         let served = ChatLine(id: line.id, chat: line.chat, author: .me, text: line.text, at: line.writtenAt)
         upsert(served)
@@ -97,9 +115,13 @@ public actor DemoHost: HostLink {
     }
 
     private func settle(_ id: String, in chat: ChatID) throws {
-        guard open.removeValue(forKey: id) != nil else {
+        guard let owner = open[id] else {
             throw SendError.refused("This was already answered.")
         }
+        guard owner == chat else {
+            throw SendError.refused("This belongs to another chat.")
+        }
+        open[id] = nil
         if question?.id == id {
             question = nil
         }
@@ -109,6 +131,7 @@ public actor DemoHost: HostLink {
         if let index = chats.firstIndex(where: { $0.id == chat }) {
             chats[index].waiting = nil
             chats[index].status = .working
+            chats[index].preview = "Working"
         }
         emit(.settled(id: id, chat: chat))
         emit(.chats(chats))

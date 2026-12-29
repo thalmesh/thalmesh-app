@@ -35,6 +35,13 @@ import Testing
         #expect(sections.ordered.first?.id.host == HostID("other"))
     }
 
+    @Test func tiesAreOrderedTheSameWhateverTheInput() {
+        let a = ChatSummary(id: ChatID(host: host, session: "b"), title: "Tern", lastActivity: now)
+        let b = ChatSummary(id: ChatID(host: host, session: "a"), title: "tern", lastActivity: now)
+        #expect(ChatSections([a, b]).ordered == ChatSections([b, a]).ordered)
+        #expect(ChatSections([a, b]).ordered.first?.id.session == "a")
+    }
+
     @Test func badgeCounts() {
         #expect(WaitReason.question(count: 3).badgeCount == 3)
         #expect(WaitReason.question(count: 0).badgeCount == 1)

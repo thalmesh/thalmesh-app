@@ -17,6 +17,6 @@ public struct ChatID: Hashable, Sendable, Codable, CustomStringConvertible {
     public var isAssistant: Bool { session.isEmpty }
 
     public var description: String {
-        host.rawValue + "/" + (isAssistant ? "assistant" : session)
+        isAssistant ? host.rawValue : host.rawValue + "/" + session
     }
 }

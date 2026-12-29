@@ -1,6 +1,6 @@
 /// Why a chat waits on the user.
 public enum WaitReason: Hashable, Sendable {
-    /// It asks questions; the count is how many are open.
+    /// It asks a question; the count is how many items it has open.
     case question(count: Int)
     /// It asks for a permission.
     case permission
