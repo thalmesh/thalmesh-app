@@ -24,7 +24,8 @@ final class AppSession {
     let model = AppModel(cache: MemoryLineCache())
     let pairing = AppBootstrap.makePairing()
     /// "Show the demo host" next to paired hosts; off after the first real pairing.
-    private(set) var demoAlongside = UserDefaults.standard.bool(forKey: AppSession.demoAlongsideKey)
+    private(set) var demoAlongside = !AppBootstrap.isUITesting
+        && UserDefaults.standard.bool(forKey: AppSession.demoAlongsideKey)
     private var loadStarted = false
     private var demoHost: HostID?
 
@@ -65,7 +66,23 @@ final class AppSession {
         }
         problem = nil
         resumesPairing = false
-        show(AppStartPolicy.afterHostsChanged(start, pairedHosts: count))
+        let next = AppStartPolicy.afterHostsChanged(start, pairedHosts: count)
+        if start == .demo, next == .paired {
+            // The demo is left for good: a relaunch must not go back to it once the hosts are gone again.
+            forget(Self.demoChosenKey)
+        }
+        if next == .firstRun {
+            // Back to the start: the next first pairing hides the demo host again.
+            demoAlongside = false
+            forget(Self.demoAlongsideKey)
+        }
+        show(next)
+    }
+
+    private func forget(_ key: String) {
+        if !AppBootstrap.isUITesting {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 
     /// The "Show the demo host" switch for the hosts screens: only with paired hosts (in the demo it is always

@@ -17,6 +17,7 @@ final class DemoAfterPairingTests: UITestCase {
         assertVisible(toggle, "Show the demo host")
         // The switch sits at the trailing edge of the row; tapping the label does not flip it on every iOS.
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1", "the switch did not turn on")
         assertVisible(text("Demo host"), "the demo host shown again")
     }
 }

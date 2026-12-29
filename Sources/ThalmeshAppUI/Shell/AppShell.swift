@@ -58,5 +58,11 @@ public struct AppShell: View {
                 ContentUnavailableView("Pick a chat", systemImage: "bubble.left.and.bubble.right")
             }
         }
+        .onChange(of: model.hosts.count) {
+            // A chat whose host went away (the demo host hidden, a host removed) closes.
+            if let host = selection?.host, model.hosts[host] == nil {
+                selection = nil
+            }
+        }
     }
 }
