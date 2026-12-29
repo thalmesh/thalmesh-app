@@ -8,12 +8,12 @@ struct ThalmeshMacApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppShell(model: model)
+            AppShell(model: model, gate: BiometricApprovalGate())
                 .frame(minWidth: 480, minHeight: 360)
         }
         Settings {
-            Text("Settings will live here.")
-                .padding(40)
+            HostsSettingsView(model: model)
+                .frame(minWidth: 420, minHeight: 280)
         }
     }
 }

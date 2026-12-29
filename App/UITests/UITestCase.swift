@@ -23,8 +23,11 @@ class UITestCase: XCTestCase {
         chat.tap()
     }
 
+    /// A chat line or text whose spoken label contains `label` (lines are read as "Speaker: text").
     func text(_ label: String) -> XCUIElement {
-        app.staticTexts[label]
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", label))
+            .firstMatch
     }
 
     /// Whether the element is on screen and tappable.

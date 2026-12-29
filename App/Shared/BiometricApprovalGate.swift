@@ -1,6 +1,6 @@
 import ThalmeshAppUI
 
-/// Allow on a permission card asks for Face ID, and a second time when the request reaches outside the
+/// Allow on a permission card asks for Face ID or Touch ID (or the device's password), and a second time when the request reaches outside the
 /// agent's folders.
 struct BiometricApprovalGate: ApprovalGate {
     func confirm(reason: String, twice: Bool) async -> Bool {
