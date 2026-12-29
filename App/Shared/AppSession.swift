@@ -41,7 +41,9 @@ final class AppSession {
     init() {
         let links = AppBootstrap.makeLinks(for: model)
         self.links = links
-        pairing = AppBootstrap.makePairing { scope in await links?.release(scope) }
+        pairing = AppBootstrap.makePairing(
+            beforeRemoving: { scope in await links?.release(scope) },
+            removalFailed: { scope in await links?.keep(scope) })
     }
 
     func load() async {

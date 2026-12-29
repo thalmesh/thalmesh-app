@@ -21,15 +21,20 @@ enum AppBootstrap {
     /// The Keychain service all the app's secrets share.
     static let keychainService = "thalmesh.app"
 
-    /// `beforeRemoving` hears the scope id of a host about to be removed, before its keys go.
-    static func makePairing(beforeRemoving: @escaping @Sendable (String) async -> Void) -> any PairingService {
+    /// `beforeRemoving` hears the scope id of a host about to be removed, before its keys go; `removalFailed`
+    /// hears it when the keys could not be deleted and the host stays paired.
+    static func makePairing(
+        beforeRemoving: @escaping @Sendable (String) async -> Void,
+        removalFailed: @escaping @Sendable (String) async -> Void
+    ) -> any PairingService {
         if isUITesting {
             return DemoPairingService()
         }
         return MeshPairingService(
             store: KeychainSecretStore(service: keychainService),
             pictures: makePictures(),
-            beforeRemoving: beforeRemoving)
+            beforeRemoving: beforeRemoving,
+            removalFailed: removalFailed)
     }
 
     /// The keeper that connects every paired host to `model`; nil under UI tests, and when the folder for the

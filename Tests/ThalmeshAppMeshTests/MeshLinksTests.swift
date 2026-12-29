@@ -102,7 +102,7 @@ import ThalmeshAppCore
         #expect(log.calls.filter { $0 == "make a" }.count == 1)
     }
 
-    @Test func aScopeReleasedMidPassIsNotConnectedByThatPass() async {
+    @Test func aScopeReleasedMidPassIsStoppedAfterThatPass() async {
         paired.list = [scope("x"), scope("y")]
         let gate = MakeGate(holding: ["x"])
         let keeper = keeper(gate: gate)
@@ -126,6 +126,18 @@ import ThalmeshAppCore
         await keeper.reconcile()
         paired.list = [scope("a")]
         await keeper.reconcile()
+        #expect(model.hosts.keys.map(\.rawValue) == ["a"])
+        #expect(log.calls.filter { $0 == "start a" }.count == 2)
+    }
+
+    @Test func aScopeWhoseRemovalFailedIsConnectedAgain() async {
+        paired.list = [scope("a")]
+        let keeper = keeper()
+        await keeper.reconcile()
+        await keeper.release("a")
+        await keeper.reconcile()
+        #expect(model.hosts.isEmpty, "still paired, but released")
+        await keeper.keep("a")
         #expect(model.hosts.keys.map(\.rawValue) == ["a"])
         #expect(log.calls.filter { $0 == "start a" }.count == 2)
     }

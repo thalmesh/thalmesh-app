@@ -56,6 +56,14 @@ public final class MeshLinks {
         }
     }
 
+    /// Undoes `release` for a scope whose removal failed: it is still paired, so the next pass connects it again.
+    public func keep(_ scope: String) async {
+        await passes.run { [self] in
+            released.remove(scope)
+        }
+        await reconcile()
+    }
+
     /// For the app going to the background: every runtime sends what is waiting and closes.
     public func suspend() async {
         guard !suspended else {

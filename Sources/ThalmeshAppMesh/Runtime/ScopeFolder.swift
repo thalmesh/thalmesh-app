@@ -60,7 +60,7 @@ public struct ScopeFolder: Sendable {
     }
 
     private static func isScopeFolderName(_ name: String) -> Bool {
-        name.count == 64 && name.allSatisfy { $0.isHexDigit && !$0.isUppercase }
+        name.count == 64 && name.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }
 
     /// The file `name` in the folder.
