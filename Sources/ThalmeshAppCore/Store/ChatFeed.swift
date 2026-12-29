@@ -73,6 +73,11 @@ public final class ChatFeed {
         defer { readingOlder = false }
         do {
             let page = try await link.lines(in: chat, before: first.id, limit: Self.pageSize)
+            // A newest read may have moved the chat on meanwhile; then the page no longer touches it.
+            guard lines.first(where: { $0.delivery == .served })?.id == first.id else {
+                return
+            }
+            readError = nil
             hasOlder = page.hasOlder
             for line in page.lines {
                 merge(line)
@@ -81,6 +86,11 @@ public final class ChatFeed {
         } catch {
             readError = "Could not load earlier messages."
         }
+    }
+
+    /// The link was down: lines may have been missed, so the next read is not skipped as fresh.
+    public func markStale() {
+        lastRead = nil
     }
 
     /// A line event from the host.

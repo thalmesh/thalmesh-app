@@ -72,6 +72,38 @@ import Testing
         #expect(!feed.hasOlder)
     }
 
+    @Test func anOlderPageThatNoLongerTouchesTheChatIsDropped() async {
+        let host = ScriptedHost()
+        await host.setPage(Lines.page([10, 11, 12], hasOlder: true))
+        let feed = ChatFeed(chat: Lines.chat, cache: MemoryLineCache())
+        await feed.readNewest(using: host)
+        await host.setPage(Lines.page([40, 41, 42], hasOlder: true))
+        await host.setOlderPage(Lines.page([7, 8, 9], hasOlder: true))
+        await host.hold()
+        let older = Task { await feed.readOlder(using: host) }
+        await waitUntil { await host.waitingCalls == 1 }
+        let newest = Task { await feed.readNewest(using: host) }
+        await waitUntil { await host.waitingCalls == 2 }
+        await host.release()
+        await older.value
+        await newest.value
+        #expect(ids(feed) == ["l40", "l41", "l42"])
+    }
+
+    @Test func aReconnectReadsTheHostsFeedsAgain() async {
+        let model = AppModel(cache: MemoryLineCache())
+        let host = ScriptedHost()
+        await host.setPage(Lines.page([1], hasOlder: false))
+        model.connect(host, summary: HostSummary(id: host.id, name: "T", detail: "", state: .connecting))
+        let feed = model.feed(Lines.chat)
+        await feed.readNewest(using: host)
+        model.apply(.state(.offline(since: Date())), from: host.id)
+        await host.setPage(Lines.page([1, 2], hasOlder: false))
+        model.apply(.state(.online(roundTripMs: nil)), from: host.id)
+        await waitUntil { feed.lines.count == 2 }
+        #expect(ids(feed) == ["l1", "l2"])
+    }
+
     @Test func aFailedOlderReadSaysSo() async {
         let host = ScriptedHost()
         await host.setPage(Lines.page([5], hasOlder: true))

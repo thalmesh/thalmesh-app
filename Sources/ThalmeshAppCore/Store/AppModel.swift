@@ -79,7 +79,11 @@ public final class AppModel {
     func apply(_ event: HostEvent, from host: HostID) {
         switch event {
         case .state(let state):
+            let wasOnline = hosts[host]?.state.isOnline ?? false
             hosts[host]?.state = state
+            if state.isOnline && !wasOnline {
+                rereadAfterReconnect(host)
+            }
         case .chats(let chats):
             let own = chats.filter { $0.id.host == host }
             chatsByHost[host] = own
@@ -113,6 +117,18 @@ public final class AppModel {
 
     private func rebuildSections() {
         sections = ChatSections(chatsByHost.values.flatMap { $0 })
+    }
+
+    /// After the link was down, every feed of the host may have missed lines: each is read again, so live
+    /// lines that come later never join kept lines across a gap.
+    private func rereadAfterReconnect(_ host: HostID) {
+        guard let link = links[host] else {
+            return
+        }
+        for feed in feeds.values where feed.chat.host == host {
+            feed.markStale()
+            Task { await feed.readNewest(using: link) }
+        }
     }
 
     /// Reads the newest page of the first few chats with unread lines, so opening one shows it settled. A chat
