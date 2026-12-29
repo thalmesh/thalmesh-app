@@ -14,6 +14,11 @@ enum SecretKeys {
         "scope.\(scope).nats-seed"
     }
 
+    /// This device's epoch keys of a scope.
+    static func epochKeys(_ scope: String) -> String {
+        "scope.\(scope).epoch-keys"
+    }
+
     /// The pending pairing of a scope.
     static func pending(_ scope: String) -> String {
         "scope.\(scope).pending"
@@ -30,6 +35,6 @@ enum SecretKeys {
 
     /// Every per-scope key, for removing a scope.
     static func all(_ scope: String) -> [String] {
-        [identity(scope), natsSeed(scope), pending(scope)]
+        [identity(scope), natsSeed(scope), epochKeys(scope), pending(scope)]
     }
 }

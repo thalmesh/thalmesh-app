@@ -39,6 +39,7 @@ let package = Package(
             dependencies: [
                 "ThalmeshAppMesh",
                 .product(name: "ThalmeshIdentity", package: "thalmesh"),
+                .product(name: "ThalmeshClient", package: "thalmesh"),
                 .product(name: "ThalmeshMessaging", package: "thalmesh-messaging"),
                 .product(name: "NKeys", package: "nkeys.swift"),
             ]),
