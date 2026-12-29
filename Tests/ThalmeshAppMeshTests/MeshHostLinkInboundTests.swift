@@ -17,33 +17,33 @@ import ThalmeshMessaging
     @Test func snapshotsAddRenameAndRemoveChats() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
         _ = await nextChats(&events)
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "Fixing the build"), ("t2", "Tern", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "Fixing the build"), ("t2", "Tern", "")])
         let first = await nextChats(&events)
         #expect(first?.map(\.id) == [fixture.chat("node-b", "t1"), fixture.chat("node-b", "t2")])
-        #expect(first?.first?.title == "Juniper")
+        #expect(first?.first?.title == "Linden")
         #expect(first?.first?.preview == "Fixing the build")
         #expect(first?.first?.status == .working)
 
         try fixture.snapshot(from: "node-a", [("t9", "Quill", "")])
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper Two", "Done")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden Two", "Done")])
         _ = await nextChats(&events)
         let renamed = await nextChats(&events)
-        #expect(renamed?.map(\.title) == ["Quill", "Juniper Two"])
+        #expect(renamed?.map(\.title) == ["Quill", "Linden Two"])
     }
 
     @Test func aHeartbeatKeepsTheChats() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
         _ = await nextChats(&events)
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         _ = await nextChats(&events)
         try fixture.push(TMKinds.stateSnapshot, from: "node-b", TMAppStateSnapshot.with { $0.heartbeat = true })
         try fixture.snapshot(from: "node-c", [("t5", "Marlow", "")])
-        #expect(await nextChats(&events)?.map(\.title) == ["Juniper", "Marlow"])
+        #expect(await nextChats(&events)?.map(\.title) == ["Linden", "Marlow"])
     }
 
     @Test func questionsOpenAndSettleOnTheirChat() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.question(from: "node-b", tab: "t1", id: "q-1")
         guard case .questionOpened(let question) = await next(&events, where: { if case .questionOpened = $0 { true } else { false } }) else {
             Issue.record("no question")
@@ -110,9 +110,9 @@ import ThalmeshMessaging
         fixture.session.push(FakeMeshSession.body(TMKinds.stateSnapshot, from: "node-b", payload: Data([0xFF, 0xFF, 0xFF])))
         fixture.session.push(FakeMeshSession.body("other.kind", from: "node-b", payload: Data([1, 2, 3])))
         try fixture.push(TMKinds.dmSend, from: "node-b", TMAppDmSend.with { $0.text = "no tab" })
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         let next = await events.next()
         #expect(next == .chats([ChatSummary(
-            id: fixture.chat("node-b", "t1"), title: "Juniper", status: .working)]))
+            id: fixture.chat("node-b", "t1"), title: "Linden", status: .working)]))
     }
 }

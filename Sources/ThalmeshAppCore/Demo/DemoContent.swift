@@ -12,7 +12,7 @@ enum DemoContent {
                 preview: "Work: the review is queued. Private: dinner is booked.",
                 lastActivity: now.addingTimeInterval(-29 * 60), status: .idle),
             ChatSummary(
-                id: ChatID(host: host, session: "juniper"), title: "Juniper",
+                id: ChatID(host: host, session: "linden"), title: "Linden",
                 preview: "Asks: which branch should the fix target?",
                 lastActivity: now.addingTimeInterval(-36 * 60), status: .waiting, waiting: .question(count: 2)),
             ChatSummary(
@@ -29,7 +29,7 @@ enum DemoContent {
     }
 
     static func lines(host: HostID, now: Date) -> [ChatID: [ChatLine]] {
-        let juniper = ChatID(host: host, session: "juniper")
+        let linden = ChatID(host: host, session: "linden")
         let tern = ChatID(host: host, session: "tern")
         let quill = ChatID(host: host, session: "quill")
         let assistant = ChatID.assistant(on: host)
@@ -53,10 +53,10 @@ enum DemoContent {
                 answer,
                 line(assistant, 3, .me, "Approve the deploy after lunch.", minutesAgo: 29),
             ],
-            juniper: [
-                line(juniper, 1, .me, "Fix the flaky export test.", minutesAgo: 50),
-                line(juniper, 2, .them, "Found it: a timezone assumption. I have a fix ready.", minutesAgo: 37),
-                line(juniper, 3, .them, "Before I push I need one answer.", minutesAgo: 36),
+            linden: [
+                line(linden, 1, .me, "Fix the flaky export test.", minutesAgo: 50),
+                line(linden, 2, .them, "Found it: a timezone assumption. I have a fix ready.", minutesAgo: 37),
+                line(linden, 3, .them, "Before I push I need one answer.", minutesAgo: 36),
             ],
             tern: [
                 line(tern, 1, .me, "Tidy up the old logs.", minutesAgo: 60),
@@ -72,7 +72,7 @@ enum DemoContent {
 
     static func question(host: HostID, now: Date) -> Question {
         Question(
-            id: "q-juniper", chat: ChatID(host: host, session: "juniper"), asker: "Juniper",
+            id: "q-linden", chat: ChatID(host: host, session: "linden"), asker: "Linden",
             items: [
                 QuestionItem(n: 1, header: "Branch", text: "Which branch should the fix target?", options: [
                     QuestionOption(n: 1, label: "release/2.4"),

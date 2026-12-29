@@ -13,14 +13,14 @@ import Testing
 
     @Test func listsTheHostsChatsInOrder() async {
         let (model, _) = await connected()
-        #expect(model.sections.ordered.map(\.title) == ["Assistant", "Juniper", "Tern", "Quill", "Marlow"])
+        #expect(model.sections.ordered.map(\.title) == ["Assistant", "Linden", "Tern", "Quill", "Marlow"])
         #expect(model.onlineHosts == 1)
     }
 
     @Test func answeringRemovesTheCardAndTheWait() async {
         let (model, host) = await connected()
-        let chat = ChatID(host: host.id, session: "juniper")
-        let refusal = await model.answer(QuestionAnswer(question: "q-juniper", chat: chat, picks: [1: [1]]))
+        let chat = ChatID(host: host.id, session: "linden")
+        let refusal = await model.answer(QuestionAnswer(question: "q-linden", chat: chat, picks: [1: [1]]))
         #expect(refusal == nil)
         #expect(model.questions[chat]?.isEmpty ?? true)
         await waitUntil { model.sections.waiting.count == 1 }

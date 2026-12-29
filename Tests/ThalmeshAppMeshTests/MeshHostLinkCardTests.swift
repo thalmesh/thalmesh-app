@@ -17,7 +17,7 @@ import ThalmeshMessaging
 
     @Test func twoNodesWithTheSameIdKeepTheirOwnCards() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.snapshot(from: "node-c", [("t1", "Tern", "")])
         try fixture.question(from: "node-b", tab: "t1", id: "q-1")
         try fixture.question(from: "node-c", tab: "t1", id: "q-1")
@@ -30,7 +30,7 @@ import ThalmeshMessaging
 
     @Test func aSettleFromAnotherNodeOrTabIsIgnored() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.question(from: "node-b", tab: "t1", id: "q-1")
         try settledQ1(from: "node-c", tab: "t1")
         try settledQ1(from: "node-b", tab: "t2")
@@ -41,11 +41,11 @@ import ThalmeshMessaging
 
     @Test func aSnapshotSettlesTheCardsOfChatsNotInIt() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", ""), ("t2", "Tern", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", ""), ("t2", "Tern", "")])
         try fixture.question(from: "node-b", tab: "t2", id: "q-1")
         try fixture.question(from: "node-b", tab: "t9", id: "q-2")
         try fixture.question(from: "node-c", tab: "t1", id: "q-3")
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         var settled: Set<HostEvent> = []
         while settled.count < 2, let event = await next(&events, where: \.isSettled) {
             settled.insert(event)
@@ -60,17 +60,17 @@ import ThalmeshMessaging
 
     @Test func aWithheldTabListKeepsTheChats() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.push(TMKinds.stateSnapshot, from: "node-b", TMAppStateSnapshot.with { $0.tabCount = 3 })
         try fixture.snapshot(from: "node-c", [("t5", "Marlow", "")])
         _ = await nextChats(&events)
         _ = await nextChats(&events)
-        #expect(await nextChats(&events)?.map(\.title) == ["Juniper", "Marlow"])
+        #expect(await nextChats(&events)?.map(\.title) == ["Linden", "Marlow"])
     }
 
     @Test func aWithheldQuestionWaitsOnTheHostsCount() async throws {
         var events = await fixture.link.events().makeAsyncIterator()
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         try fixture.question(from: "node-b", tab: "t1", id: "q-1", withheld: 3)
         _ = await nextChats(&events)
         _ = await nextChats(&events)

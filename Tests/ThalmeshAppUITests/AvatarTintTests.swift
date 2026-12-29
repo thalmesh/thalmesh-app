@@ -4,12 +4,12 @@ import ThalmeshAppCore
 
 @Suite struct AvatarTintTests {
     @Test func sameChatSameHue() {
-        let chat = ChatID(host: HostID("demo"), session: "juniper")
-        #expect(AvatarTint.hue(for: chat) == AvatarTint.hue(for: ChatID(host: HostID("demo"), session: "juniper")))
+        let chat = ChatID(host: HostID("demo"), session: "linden")
+        #expect(AvatarTint.hue(for: chat) == AvatarTint.hue(for: ChatID(host: HostID("demo"), session: "linden")))
     }
 
     @Test func hueStaysInRange() {
-        for name in ["a", "juniper", "tern", "quill", "marlow", ""] {
+        for name in ["a", "linden", "tern", "quill", "marlow", ""] {
             let hue = AvatarTint.hue(for: ChatID(host: HostID("demo"), session: name))
             #expect(hue >= 0 && hue < 1)
         }
@@ -21,7 +21,7 @@ import ThalmeshAppCore
     }
 
     @Test func differentChatsUsuallyDiffer() {
-        let hues = Set(["juniper", "tern", "quill", "marlow"].map {
+        let hues = Set(["linden", "tern", "quill", "marlow"].map {
             AvatarTint.hue(for: ChatID(host: HostID("demo"), session: $0))
         })
         #expect(hues.count > 1)

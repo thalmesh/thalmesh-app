@@ -12,7 +12,7 @@ import ThalmeshMessaging
     func withChat() async throws -> AsyncStream<HostEvent>.Iterator {
         var events = await fixture.link.events().makeAsyncIterator()
         _ = await nextChats(&events)
-        try fixture.snapshot(from: "node-b", [("t1", "Juniper", "")])
+        try fixture.snapshot(from: "node-b", [("t1", "Linden", "")])
         _ = await nextChats(&events)
         return events
     }
