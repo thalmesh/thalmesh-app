@@ -133,8 +133,13 @@ struct PermissionCardView: View {
         }
         working = true
         Task {
-            if await gate.confirm(reason: request.title) {
+            switch await gate.confirm(reason: request.title) {
+            case .confirmed:
                 await decide(length)
+            case .cancelled:
+                break
+            case .refused(let notice):
+                onNotice(notice)
             }
             working = false
         }

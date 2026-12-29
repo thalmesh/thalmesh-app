@@ -1,14 +1,21 @@
 import ThalmeshAppUI
 
 /// Allow on a permission card asks for Face ID or Touch ID (or the device's password). A device without a
-/// passcode cannot confirm anyone, so Allow is refused there: a permission never goes out unconfirmed.
+/// passcode cannot confirm anyone, so Allow is refused there, with a notice saying why: a permission never goes
+/// out unconfirmed.
 struct BiometricApprovalGate: ApprovalGate {
-    func confirm(reason: String) async -> Bool {
+    static let noPasscodeNotice = "Set a device passcode to allow permissions."
+
+    func confirm(reason: String) async -> ApprovalAnswer {
         switch await DeviceAuth.confirm(reason: reason) {
         case .confirmed:
-            return true
-        case .cancelled, .noPasscode, .unavailable:
-            return false
+            return .confirmed
+        case .cancelled:
+            return .cancelled
+        case .noPasscode:
+            return .refused(Self.noPasscodeNotice)
+        case .unavailable(let text):
+            return .refused(text)
         }
     }
 }
