@@ -86,4 +86,31 @@ import Testing
         feed.receive(Lines.served(1, minute: 1))
         #expect(cache.load(Lines.chat).map(\.id.rawValue) == ["l1"])
     }
+
+    @Test func aServedCopyDuringTheSendStaysServed() async throws {
+        let host = ScriptedHost()
+        await host.hold()
+        let feed = feed()
+        let sending = Task { await feed.send("hello", using: host) }
+        await waitUntil { await host.waitingCalls == 1 }
+        let id = try #require(await host.sends.first?.id)
+        #expect(feed.lines.first?.delivery == .sending)
+        feed.receive(ChatLine(id: id, chat: Lines.chat, author: .me, text: "hello", at: Date()))
+        await host.release()
+        _ = await sending.value
+        #expect(feed.lines.count == 1)
+        #expect(feed.lines.first?.delivery == .served)
+        await feed.retry(id, using: host)
+        #expect(await host.sends.count == 1)
+    }
+
+    @Test func twoSendsAtOnceKeepTheirOrderAndIds() async {
+        let host = ScriptedHost()
+        let feed = feed()
+        async let one = feed.send("one", using: host)
+        async let two = feed.send("two", using: host)
+        let ids = await [one, two]
+        #expect(Set(ids.compactMap { $0 }).count == 2)
+        #expect(feed.lines.allSatisfy { $0.delivery == .sent })
+    }
 }

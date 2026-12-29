@@ -6,11 +6,12 @@ import Observation
 ///
 /// The feed lives as long as the app model, not as long as the screen, so line events that come while the chat
 /// is closed are already in it when it opens, and a read ahead done from the chats list settles the opening.
+/// It loads the kept lines when it is made, so nothing that arrives later can push them out.
 @MainActor @Observable
 public final class ChatFeed {
     public let chat: ChatID
     /// Oldest first.
-    public private(set) var lines: [ChatLine] = []
+    public private(set) var lines: [ChatLine]
     /// The host has lines older than the first one shown.
     public private(set) var hasOlder = false
     /// The last read failed; the kept lines stay on screen.
@@ -24,40 +25,74 @@ public final class ChatFeed {
     private let cache: LineCache
     private let now: @Sendable () -> Date
     private var lastRead: Date?
-    private var reading = false
+    private var readingNewest: Task<Void, Never>?
+    private var readingOlder = false
     private var outgoing: [LineID: OutgoingLine] = [:]
 
     public init(chat: ChatID, cache: LineCache, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
         self.cache = cache
         self.now = now
-    }
-
-    /// Draws the kept lines, in the same pass as the screen that calls it. Does nothing once lines are shown.
-    public func showKept() {
-        guard lines.isEmpty else {
-            return
-        }
         lines = cache.load(chat)
     }
 
-    /// The chat appears: the kept lines at once, then one read of the newest page unless a read just ran.
+    /// Kept for screens that call it in their first pass; the kept lines are loaded when the feed is made.
+    public func showKept() {}
+
+    /// The chat appears: one read of the newest page unless a read just ran. A read under way is joined.
     public func appear(using link: HostLink) async {
-        showKept()
+        await readNewestIfStale(using: link)
+    }
+
+    /// Reads the newest page unless one was read within `freshFor`.
+    public func readNewestIfStale(using link: HostLink) async {
         if let lastRead, now().timeIntervalSince(lastRead) < Self.freshFor {
             return
         }
         await readNewest(using: link)
     }
 
-    /// Reads the newest page and merges it. Kept lines older than the page are dropped when the host has
-    /// lines between them and the page, so the chat never shows a hole.
+    /// Reads the newest page and merges it. A read under way is joined, not repeated.
     public func readNewest(using link: HostLink) async {
-        guard !reading else {
+        if let running = readingNewest {
+            await running.value
             return
         }
-        reading = true
-        defer { reading = false }
+        let task = Task { await self.fetchNewest(using: link) }
+        readingNewest = task
+        await task.value
+        readingNewest = nil
+    }
+
+    /// Reads the page before the first served line shown.
+    public func readOlder(using link: HostLink) async {
+        guard hasOlder, !readingOlder, let first = lines.first(where: { $0.delivery == .served }) else {
+            return
+        }
+        readingOlder = true
+        defer { readingOlder = false }
+        do {
+            let page = try await link.lines(in: chat, before: first.id, limit: Self.pageSize)
+            hasOlder = page.hasOlder
+            for line in page.lines {
+                merge(line)
+            }
+            keep()
+        } catch {
+            readError = "Could not load earlier messages."
+        }
+    }
+
+    /// A line event from the host.
+    public func receive(_ line: ChatLine) {
+        guard line.chat == chat else {
+            return
+        }
+        merge(line)
+        keep()
+    }
+
+    private func fetchNewest(using link: HostLink) async {
         do {
             let page = try await link.lines(in: chat, before: nil, limit: Self.pageSize)
             lastRead = now()
@@ -68,41 +103,16 @@ public final class ChatFeed {
         }
     }
 
-    /// Reads the page before the first line shown.
-    public func readOlder(using link: HostLink) async {
-        guard hasOlder, !reading, let first = lines.first else {
-            return
-        }
-        reading = true
-        defer { reading = false }
-        guard let page = try? await link.lines(in: chat, before: first.id, limit: Self.pageSize) else {
-            return
-        }
-        hasOlder = page.hasOlder
-        for line in page.lines {
-            merge(line)
-        }
-    }
-
-    /// A line event from the host.
-    public func receive(_ line: ChatLine) {
-        guard line.chat == chat else {
-            return
-        }
-        merge(line)
-        if line.delivery == .served {
-            outgoing[line.id] = nil
-        }
-        keep()
-    }
-
-    /// Kept lines that do not reach the page are dropped: when the page does not overlap them, the host may
-    /// have lines between the two (page.hasOlder) or none of them any more (the page is the whole chat).
-    /// The user's own unserved lines always stay.
+    /// Served lines older than the page stay only when the page's oldest line was already shown: otherwise the
+    /// host may have lines between them and the page, and the chat would show a hole. Lines newer than the
+    /// page (they came while it was read) and the user's own unserved lines always stay.
     private func mergeNewest(_ page: LinePage) {
-        let kept = Set(lines.filter { $0.delivery == .served }.map(\.id))
-        let overlaps = page.lines.contains { kept.contains($0.id) }
-        if !kept.isEmpty && !overlaps {
+        if let oldest = page.lines.first {
+            let joins = lines.contains { $0.id == oldest.id && $0.delivery == .served }
+            if !joins {
+                lines.removeAll { $0.delivery == .served && $0.at < oldest.at }
+            }
+        } else if !page.hasOlder {
             lines.removeAll { $0.delivery == .served }
         }
         hasOlder = page.hasOlder
@@ -113,10 +123,23 @@ public final class ChatFeed {
     }
 
     func merge(_ line: ChatLine) {
+        if line.delivery == .served {
+            outgoing[line.id] = nil
+        }
         if let index = lines.firstIndex(where: { $0.id == line.id }) {
-            lines[index] = Self.newer(lines[index], line)
+            let kept = Self.newer(lines[index], line)
+            if kept.at == lines[index].at {
+                lines[index] = kept
+                return
+            }
+            lines.remove(at: index)
+            insert(kept)
             return
         }
+        insert(line)
+    }
+
+    private func insert(_ line: ChatLine) {
         let index = lines.lastIndex { $0.at <= line.at }.map { $0 + 1 } ?? 0
         lines.insert(line, at: index)
     }

@@ -3,14 +3,7 @@
 /// that: new lines, the user's own line coming back, a card shown, answered or growing, the keyboard. There
 /// are no timers; the view reports what happened and makes the move this returns.
 public struct ChatScrollKeeper: Hashable, Sendable {
-    public enum Mode: Hashable, Sendable {
-        /// The list keeps its end in view.
-        case following
-        /// The user has the list in hand (dragging or gliding); nothing moves it.
-        case scrolling
-        /// The user left the list away from its end; it stays there.
-        case reading
-    }
+    public typealias Mode = ChatScrollMode
 
     public private(set) var mode: Mode = .following
     /// Lines from the other side that came while the user read; shown on the jump-down button.

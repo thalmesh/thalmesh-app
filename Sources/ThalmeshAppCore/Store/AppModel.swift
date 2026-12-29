@@ -33,6 +33,10 @@ public final class AppModel {
         listeners[link.id] = Task { [weak self] in
             let stream = await link.events()
             for await event in stream {
+                // A stream of a link that was disconnected or replaced may still yield; drop that.
+                guard !Task.isCancelled else {
+                    break
+                }
                 self?.apply(event, from: link.id)
             }
         }
@@ -77,9 +81,10 @@ public final class AppModel {
         case .state(let state):
             hosts[host]?.state = state
         case .chats(let chats):
-            chatsByHost[host] = chats.filter { $0.id.host == host }
+            let own = chats.filter { $0.id.host == host }
+            chatsByHost[host] = own
             rebuildSections()
-            readAhead(chats)
+            readAhead(own)
         case .line(let line):
             guard line.chat.host == host else {
                 return
@@ -110,7 +115,8 @@ public final class AppModel {
         sections = ChatSections(chatsByHost.values.flatMap { $0 })
     }
 
-    /// Reads the newest page of the first few chats with unread lines, so opening one shows it settled.
+    /// Reads the newest page of the first few chats with unread lines, so opening one shows it settled. A chat
+    /// read within `ChatFeed.freshFor` is not read again.
     private func readAhead(_ chats: [ChatSummary]) {
         let due = chats.filter { $0.unread > 0 }.prefix(Self.readAheadLimit)
         for chat in due {
@@ -118,7 +124,7 @@ public final class AppModel {
                 continue
             }
             let feed = feed(chat.id)
-            Task { await feed.readNewest(using: link) }
+            Task { await feed.readNewestIfStale(using: link) }
         }
     }
 }

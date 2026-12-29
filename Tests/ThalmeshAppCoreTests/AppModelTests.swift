@@ -53,11 +53,3 @@ import Testing
         #expect(model.questions.isEmpty)
     }
 }
-
-@MainActor
-func waitUntil(timeout: Duration = .seconds(2), _ condition: () -> Bool) async {
-    let deadline = ContinuousClock.now + timeout
-    while !condition(), ContinuousClock.now < deadline {
-        try? await Task.sleep(for: .milliseconds(5))
-    }
-}
