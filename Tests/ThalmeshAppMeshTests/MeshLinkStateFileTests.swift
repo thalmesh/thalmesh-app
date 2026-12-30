@@ -68,7 +68,8 @@ import ThalmeshMessaging
         _ = await next(&events, where: \.isLine)
         #expect(await eventually { saves.count == 2 })
         try await fixture.link.send(OutgoingLine(chat: fixture.chat("node-b", "t1"), text: "Thanks"))
-        #expect(saves.count == 3)
+        // Once before the outbox gets the line, once after it took it.
+        #expect(saves.count == 4)
         #expect(file.load().history.lines[fixture.chat("node-b", "t1")]?.map(\.plainText) == ["Done.", "Thanks"])
     }
 

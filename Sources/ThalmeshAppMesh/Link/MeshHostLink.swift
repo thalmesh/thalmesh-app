@@ -103,10 +103,12 @@ public actor MeshHostLink: HostLink {
         case .refused where accepted.contains(line.id):
             return // another try of the same line got through meanwhile
         case .refused(let reason):
-            // An earlier try that was cut off may have arrived, so its line stays.
-            known.history.remove(line.id, in: line.chat)
-            if let earlier {
+            if var earlier {
+                // An earlier try that was cut off may have arrived, so its line stays, and in its place.
+                earlier.delivery = .unsure
                 record(earlier)
+            } else {
+                known.history.remove(line.id, in: line.chat)
             }
             changed?(known)
             throw SendError.refused(reason)

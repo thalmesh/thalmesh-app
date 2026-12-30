@@ -54,11 +54,12 @@ import ThalmeshAppCore
         let state = try await savedDuringTheSend(.accepted)
         let session = FakeMeshSession()
         let restored = MeshHostLink(session: session, scope: MeshLinkFixture.scope, restoring: state)
+        try await restored.send(OutgoingLine(chat: line.chat, text: "Later"))
         await session.setOutcomes([.refused("No key to seal to yet.")])
         await #expect(throws: SendError.refused("No key to seal to yet.")) {
             try await restored.send(line)
         }
-        #expect(try await deliveries(restored) == [.unsure])
+        #expect(try await deliveries(restored) == [.unsure, .sent])
     }
 
     @MainActor @Test func theUserCanSendItAgainOrTakeItOffTheScreen() async throws {
