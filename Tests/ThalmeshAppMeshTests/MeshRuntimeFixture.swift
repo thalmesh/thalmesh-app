@@ -2,11 +2,13 @@ import Foundation
 import Testing
 import ThalmeshClient
 import ThalmeshIdentity
+import ThalmeshMessaging
 @testable import ThalmeshAppMesh
 
 /// A paired scope with two hubs, its keys in memory, a temporary folder for its files, a clock that the
 /// runtime's timer moves on, and fake transports. After `rounds` waits the timer ends the upkeep, or with
-/// `parking` keeps it waiting until it is cancelled.
+/// `parking` keeps it waiting until it is cancelled. The hubs' roster is empty, or with `knowingNodeB` has a
+/// `node-b` that messages can be sealed to.
 final class MeshRuntimeFixture: @unchecked Sendable {
     static let hubA = PairedHub(
         nodeID: "hub-a", appWebSocketURLs: ["wss://hub-a.example.net/app", "https://hub-a.example.net/"])
@@ -18,18 +20,24 @@ final class MeshRuntimeFixture: @unchecked Sendable {
     let timer: TestTimer
     let failing: Bool
     let scope: PairedScope
+    private let records: [TMSignedRecord]
     private let lock = NSLock()
     private var made: [FakeTransport] = []
     private var holdingPulls = false
 
-    init(failing: Bool = false, hubCA: Data? = HubCAFixture.pem, rounds: Int = 3, parking: Bool = false) throws {
+    init(
+        failing: Bool = false, hubCA: Data? = HubCAFixture.pem, rounds: Int = 3, parking: Bool = false,
+        knowingNodeB: Bool = false
+    ) throws {
         self.failing = failing
         timer = TestTimer(clock: clock, rounds: rounds, parking: parking)
         _ = try NatsUserKey.make(scope: "scope-a", store: secrets)
         _ = try DeviceIdentity(store: secrets, useSecureEnclave: false).makeSigner(scope: "scope-a")
+        let peers = try knowingNodeB ? PeerRoster(now: clock.now) : nil
+        records = peers?.records ?? []
         scope = PairedScope(
             scope: "scope-a",
-            rootPublicKey: SoftwareSigner().publicKey.sec1,
+            rootPublicKey: (peers?.root ?? SoftwareSigner()).publicKey.sec1,
             nodeID: "app-1",
             mailbox: "mb-app",
             natsUser: "U",
@@ -87,7 +95,8 @@ final class MeshRuntimeFixture: @unchecked Sendable {
     private func make(_ hubs: [URL]) -> FakeTransport {
         let transport = lock.withLock {
             let transport = FakeTransport(
-                hubs: hubs, failing: failing, holdingEveryConnect: holdingPulls && hubs.count == 1)
+                hubs: hubs, failing: failing, holdingEveryConnect: holdingPulls && hubs.count == 1,
+                records: records)
             made.append(transport)
             return transport
         }
