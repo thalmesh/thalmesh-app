@@ -114,7 +114,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/thalmesh/thalmesh.git",
       "state" : {
-        "revision" : "fdf9175e1f0dcadd9f7ba58cfa6701d7a1e47fca"
+        "revision" : "3d298fedeff7212cbfa97179611a26201e5b0e73"
       }
     },
     {
@@ -122,7 +122,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/thalmesh/thalmesh-messaging.git",
       "state" : {
-        "revision" : "a70709dad781e88941a14be8b700e6faef84f85c"
+        "revision" : "1025c7b7f91d00a43e4b3669e526f4ab698e3b98"
       }
     }
   ],
