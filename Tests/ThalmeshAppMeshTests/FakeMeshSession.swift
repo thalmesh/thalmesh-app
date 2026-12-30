@@ -9,6 +9,7 @@ actor FakeMeshSession: MeshSession {
     private let statePair = AsyncStream.makeStream(of: MeshSessionState.self)
     private(set) var sent: [(body: TMBody, node: String)] = []
     private var outcomes: [MeshSendOutcome] = []
+    private var onSend: (@Sendable () async -> Void)?
 
     func inbound() -> AsyncStream<TMBody> {
         inboundPair.stream
@@ -18,14 +19,20 @@ actor FakeMeshSession: MeshSession {
         statePair.stream
     }
 
-    func send(_ body: TMBody, to node: String) -> MeshSendOutcome {
+    func send(_ body: TMBody, to node: String) async -> MeshSendOutcome {
         sent.append((body, node))
+        await onSend?()
         return outcomes.isEmpty ? .accepted : outcomes.removeFirst()
     }
 
     /// The outbox answers the next sends with these, then accepts.
     func setOutcomes(_ outcomes: [MeshSendOutcome]) {
         self.outcomes = outcomes
+    }
+
+    /// Runs `action` while each send is on its way, before the outbox answers.
+    func setOnSend(_ action: @escaping @Sendable () async -> Void) {
+        onSend = action
     }
 
     nonisolated func push(_ body: TMBody) {

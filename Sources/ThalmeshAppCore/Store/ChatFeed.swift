@@ -28,6 +28,9 @@ public final class ChatFeed {
     private var readingNewest: Task<Void, Never>?
     private var readingOlder = false
     private var outgoing: [LineID: OutgoingLine] = [:]
+    /// Lines the user took off the screen. The host link may still hand them out; only a served copy, which says
+    /// that the host has the line, brings one back.
+    private var discarded: Set<LineID> = []
 
     public init(chat: ChatID, cache: LineCache, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
@@ -132,6 +135,9 @@ public final class ChatFeed {
     func merge(_ line: ChatLine) {
         if line.delivery == .served {
             outgoing[line.id] = nil
+            discarded.remove(line.id)
+        } else if discarded.contains(line.id) {
+            return
         }
         if let index = lines.firstIndex(where: { $0.id == line.id }) {
             let kept = Self.newer(lines[index], line)
@@ -183,6 +189,7 @@ extension ChatFeed {
 
     func forget(_ id: LineID) {
         outgoing[id] = nil
+        discarded.insert(id)
         lines.removeAll { $0.id == id && $0.delivery != .served }
     }
 }
