@@ -5,7 +5,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore: ['*.md', 'docs/**', 'LICENSE']
   pull_request:
 
 # One run per pull request or branch: a newer push cancels the run it replaces, on main too. The macOS runners
@@ -32,13 +32,15 @@ jobs:
           fetch-depth: 2
       - name: what changed
         id: changed
-        # A pull request is tested as its merge commit, so its first parent is the base.
+        # A pull request is tested as its merge commit, so its first parent is the base. One with another base than
+        # main always builds: its result stays on the commit when the base is changed to main later. Only Markdown at
+        # the top counts as documentation; the folders under App belong to the app targets.
         run: |
           build=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" = main ]; then
             git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/paths"
             cat "$RUNNER_TEMP/paths"
-            if [ -s "$RUNNER_TEMP/paths" ] && ! grep -qvE '(\.md|^LICENSE)$|^docs/' "$RUNNER_TEMP/paths"; then
+            if [ -s "$RUNNER_TEMP/paths" ] && ! grep -qvE '^([^/]*\.md|LICENSE)$|^docs/' "$RUNNER_TEMP/paths"; then
               build=false
             fi
           fi
