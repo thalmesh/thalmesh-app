@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import ThalmeshClient
 import ThalmeshMessaging
 @testable import ThalmeshAppMesh
 
@@ -12,8 +11,6 @@ import ThalmeshMessaging
         $0.messageClass = .request
         $0.payload = Data([1])
     }
-
-    static let unknownNode = MeshSendOutcome(refusing: ThalmeshClient.SendError.unknownNode("node-b"))
 
     @Test func suspendEndsTheUpkeepFlushesTheAcksAndClosesTheLink() async throws {
         let fixture = try MeshRuntimeFixture(rounds: 1, parking: true)
@@ -68,7 +65,7 @@ import ThalmeshMessaging
     }
 
     @Test func stopWaitsForASendUnderWayAndNothingReconnectsAfterIt() async throws {
-        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let fixture = try MeshRuntimeFixture(rounds: 1, knowingNodeB: true)
         let runtime = try await fixture.runningRuntime()
         let main = try #require(fixture.main)
         await main.holdConnects()
@@ -80,7 +77,8 @@ import ThalmeshMessaging
         #expect(await runtime.send(body, to: "node-b") == .refused(MeshSendOutcome.stopped))
         await main.releaseAll()
         await stopping
-        #expect(await outcome == Self.unknownNode)
+        #expect(await outcome == .accepted)
+        #expect(await main.published >= 1)
         #expect(await main.closes >= 1)
         let connects = await main.connects
         try await Task.sleep(for: .milliseconds(100))
@@ -88,7 +86,7 @@ import ThalmeshMessaging
     }
 
     @Test func suspendWaitsForASendUnderWayToo() async throws {
-        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let fixture = try MeshRuntimeFixture(rounds: 1, knowingNodeB: true)
         let runtime = try await fixture.runningRuntime()
         let main = try #require(fixture.main)
         await main.holdConnects()
@@ -99,13 +97,14 @@ import ThalmeshMessaging
         #expect(await main.closes == 0)
         await main.releaseAll()
         await suspending
-        #expect(await outcome == Self.unknownNode)
+        #expect(await outcome == .accepted)
+        #expect(await main.published >= 1)
         #expect(await main.closes >= 1)
         await runtime.stop()
     }
 
     @Test func aResumeDuringASuspendThatWaitsIsNotUndoneByIt() async throws {
-        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let fixture = try MeshRuntimeFixture(rounds: 1, knowingNodeB: true)
         let runtime = try await fixture.runningRuntime()
         let main = try #require(fixture.main)
         await main.holdConnects()
@@ -119,13 +118,14 @@ import ThalmeshMessaging
         await main.releaseAll()
         await suspending
         await resuming
-        #expect(await outcome == Self.unknownNode)
+        #expect(await outcome == .accepted)
+        #expect(await main.published >= 1)
         #expect(await runtime.active)
         #expect(await runtime.clientRunning)
         #expect(await eventually { fixture.pulls.count == pulls + 2 })
         let fetches = await main.fetches
         #expect(await eventually { await main.fetches > fetches })
-        #expect(await runtime.send(body, to: "node-b") == Self.unknownNode)
+        #expect(await runtime.send(body, to: "node-b") == .accepted)
         await runtime.stop()
     }
 
@@ -162,7 +162,7 @@ import ThalmeshMessaging
     }
 
     @Test func aSecondStopWaitsForTheFirst() async throws {
-        let fixture = try MeshRuntimeFixture(rounds: 1)
+        let fixture = try MeshRuntimeFixture(rounds: 1, knowingNodeB: true)
         let runtime = try await fixture.runningRuntime()
         let main = try #require(fixture.main)
         await main.holdConnects()
@@ -177,7 +177,8 @@ import ThalmeshMessaging
         await second.value
         #expect(await main.closes >= 1)
         await first
-        #expect(await outcome == Self.unknownNode)
+        #expect(await outcome == .accepted)
+        #expect(await main.published >= 1)
     }
 
     @Test func aSuspendAfterAStopTouchesNothing() async throws {

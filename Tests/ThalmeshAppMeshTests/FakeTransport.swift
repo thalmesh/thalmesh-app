@@ -2,13 +2,14 @@ import Foundation
 import ThalmeshClient
 import ThalmeshMessaging
 
-/// A transport without a network: it connects unless told to fail, pulls nothing, answers roster gets with an
-/// empty roster and roster puts with ok, and counts what it was asked. Connects (of a task inside `holdsHere`,
-/// or of every task) and roster puts can be held until `releaseAll()`; a held call ends with
-/// `CancellationError` when its task is cancelled.
+/// A transport without a network: it connects unless told to fail, pulls nothing, answers roster gets with
+/// `records` (none by default) and roster puts with ok, and counts what it was asked. Connects (of a task
+/// inside `holdsHere`, or of every task) and roster puts can be held until `releaseAll()`; a held call ends
+/// with `CancellationError` when its task is cancelled.
 actor FakeTransport: MailboxTransport {
     let hubs: [URL]
     private let failing: Bool
+    private let records: [TMSignedRecord]
     private var link: URL?
     private(set) var connects = 0
     private(set) var fetches = 0
@@ -25,9 +26,10 @@ actor FakeTransport: MailboxTransport {
     private(set) var heldConnects = 0
     private(set) var heldPuts = 0
 
-    init(hubs: [URL], failing: Bool, holdingEveryConnect: Bool = false) {
+    init(hubs: [URL], failing: Bool, holdingEveryConnect: Bool = false, records: [TMSignedRecord] = []) {
         self.hubs = hubs
         self.failing = failing
+        self.records = records
         self.holdingConnects = holdingEveryConnect
         self.holdingEveryConnect = holdingEveryConnect
     }
@@ -95,7 +97,7 @@ actor FakeTransport: MailboxTransport {
             return try TMPutResult.with { $0.ok = true }.serializedData()
         }
         gets += 1
-        return Data()
+        return try TMRosterChunk.with { $0.records = records }.serializedData()
     }
 
     func flush() {
