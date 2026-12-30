@@ -1,4 +1,5 @@
-# Tests the Swift packages and builds the iPhone and Mac apps, unsigned, on GitHub-hosted macOS runners.
+# Tests the Swift packages and builds the iPhone and Mac apps, unsigned, on GitHub-hosted macOS runners. The check to
+# require is "gate": it runs on every pull request, also when only documentation changed and nothing is built.
 name: CI
 
 on:
@@ -6,7 +7,6 @@ on:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
 
 # One run per pull request or branch: a newer push cancels the run it replaces, on main too. The macOS runners
 # are shared with other repositories, so a run that is already outdated gives its runner back.
@@ -18,7 +18,35 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request that changes only documentation needs no macOS runner. A path filter on the workflow would start no
+  # run at all, and a required check would then wait forever.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.changed.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: what changed
+        id: changed
+        # A pull request is tested as its merge commit, so its first parent is the base.
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/paths"
+            cat "$RUNNER_TEMP/paths"
+            if [ -s "$RUNNER_TEMP/paths" ] && ! grep -qvE '(\.md|^LICENSE)$|^docs/' "$RUNNER_TEMP/paths"; then
+              build=false
+            fi
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -70,3 +98,22 @@ jobs:
             .build
             build/DerivedData
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  gate:
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every needed job passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WANTED: ${{ needs.changes.outputs.build }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes: $CHANGES, build wanted: $WANTED, build: $BUILD"
+          [ "$CHANGES" = success ] || exit 1
+          case "$WANTED/$BUILD" in
+            true/success | false/skipped) ;;
+            *) exit 1 ;;
+          esac
