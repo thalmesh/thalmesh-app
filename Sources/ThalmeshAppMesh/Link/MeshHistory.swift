@@ -38,6 +38,36 @@ struct MeshHistory: Codable, Equatable, Sendable {
         ids[chat] = nil
     }
 
+    /// The line with this id, if it is still kept.
+    func line(_ id: LineID, in chat: ChatID) -> ChatLine? {
+        guard ids[chat]?.contains(id) == true else {
+            return nil
+        }
+        return lines[chat]?.last { $0.id == id }
+    }
+
+    /// Forgets one line.
+    mutating func remove(_ id: LineID, in chat: ChatID) {
+        guard ids[chat]?.remove(id) != nil else {
+            return
+        }
+        lines[chat]?.removeAll { $0.id == id }
+    }
+
+    /// For a restart: the app ended while these lines were on their way to the outbox, so whether it took them
+    /// is not known.
+    mutating func endSending() {
+        for (chat, chatLines) in lines where chatLines.contains(where: { $0.delivery == .sending }) {
+            lines[chat] = chatLines.map { line in
+                var line = line
+                if line.delivery == .sending {
+                    line.delivery = .unsure
+                }
+                return line
+            }
+        }
+    }
+
     /// Up to `limit` lines just before `before` (nil: the newest), oldest first.
     func page(_ chat: ChatID, before: LineID?, limit: Int) -> LinePage {
         let all = lines[chat] ?? []
@@ -54,6 +84,7 @@ struct MeshHistory: Codable, Equatable, Sendable {
 
     /// The ids of the user's own lines, which the outbox took.
     var ownIDs: Set<LineID> {
-        Set(lines.values.flatMap { $0 }.filter { $0.author == .me }.map(\.id))
+        let own = lines.values.flatMap { $0 }.filter { $0.author == .me }
+        return Set(own.filter { $0.delivery == .sent || $0.delivery == .served }.map(\.id))
     }
 }

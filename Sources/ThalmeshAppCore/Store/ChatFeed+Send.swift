@@ -18,11 +18,13 @@ extension ChatFeed {
 
     /// Sends a failed or unsure line again, with the same id: a host that already has it applies it once.
     public func retry(_ id: LineID, using link: HostLink) async {
-        guard let line = outgoingLine(id), let shown = lines.first(where: { $0.id == id }),
-              shown.delivery.canRetry
-        else {
+        guard let shown = lines.first(where: { $0.id == id }), shown.delivery.canRetry else {
             return
         }
+        // A line from before a restart is only known as it is shown.
+        let line = outgoingLine(id)
+            ?? OutgoingLine(id: id, chat: chat, text: shown.parts.map(\.text).joined(), writtenAt: shown.at)
+        remember(line)
         await deliver(line, using: link)
     }
 

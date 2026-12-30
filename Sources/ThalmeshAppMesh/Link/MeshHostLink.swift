@@ -37,6 +37,7 @@ public actor MeshHostLink: HostLink {
         self.session = session
         self.known = restoring
         self.known.cards.setUnavailable(Self.answerNotice)
+        self.known.history.endSending()
         self.accepted = restoring.history.ownIDs
     }
 
@@ -83,6 +84,8 @@ public actor MeshHostLink: HostLink {
         known.history.page(chat, before: before, limit: limit)
     }
 
+    /// Keeps the line before the outbox gets it: if the app is killed in between, the message may still go out,
+    /// and the chat must show it.
     public func send(_ line: OutgoingLine) async throws {
         guard !accepted.contains(line.id) else {
             return
@@ -91,14 +94,28 @@ public actor MeshHostLink: HostLink {
             throw SendError.refused("This chat has ended.")
         }
         let body = try MeshMapping.tabSay(line, node: address.node, tab: address.tab)
+        let earlier = known.history.line(line.id, in: line.chat)
+        recordOwn(line, .sending)
         switch await session.send(body, to: address.node) {
         case .accepted:
             accepted.insert(line.id)
-            record(ChatLine(id: line.id, chat: line.chat, author: .me, text: line.text, at: line.writtenAt, delivery: .sent))
-            changed?(known)
+            recordOwn(line, .sent)
+        case .refused where accepted.contains(line.id):
+            return // another try of the same line got through meanwhile
         case .refused(let reason):
+            // An earlier try that was cut off may have arrived, so its line stays.
+            known.history.remove(line.id, in: line.chat)
+            if let earlier {
+                record(earlier)
+            }
+            changed?(known)
             throw SendError.refused(reason)
         }
+    }
+
+    private func recordOwn(_ line: OutgoingLine, _ delivery: Delivery) {
+        record(ChatLine(id: line.id, chat: line.chat, author: .me, text: line.text, at: line.writtenAt, delivery: delivery))
+        changed?(known)
     }
 
     public func answer(_ answer: QuestionAnswer) async throws {
