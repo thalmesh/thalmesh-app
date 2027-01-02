@@ -32,19 +32,33 @@ import ThalmeshMessaging
     }
 
     @Test func aMissingOrDamagedFileGivesAnEmptyState() throws {
-        #expect(file.load() == MeshLinkState())
+        #expect(try file.load() == MeshLinkState())
         try folder.write(Data("{not json".utf8), to: MeshLinkStateFile.name)
-        #expect(file.load() == MeshLinkState())
+        #expect(try file.load() == MeshLinkState())
+    }
+
+    @Test func aFileThatCannotBeUsedIsKeptAsideBeforeTheNextSave() throws {
+        let damaged = Data("{not json".utf8)
+        try folder.write(damaged, to: MeshLinkStateFile.name)
+        _ = try file.load()
+        try file.save(MeshLinkState())
+        #expect(try Data(contentsOf: folder.file(MeshLinkStateFile.asideName)) == damaged)
+    }
+
+    @Test func aFileThatCannotBeReadIsAnErrorNotAnEmptyState() throws {
+        try folder.prepare()
+        try FileManager.default.createDirectory(at: folder.file(MeshLinkStateFile.name), withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try file.load() }
     }
 
     @Test func onlyAStateOfThisVersionIsRestored() async throws {
         var state = try await snapshotted()
         try file.save(state)
-        #expect(file.load() == state)
-        #expect(file.load().version == MeshLinkState.currentVersion)
+        #expect(try file.load() == state)
+        #expect(try file.load().version == MeshLinkState.currentVersion)
         state.version = MeshLinkState.currentVersion + 1
         try file.save(state)
-        #expect(file.load() == MeshLinkState())
+        #expect(try file.load() == MeshLinkState())
     }
 
     @Test func theLinkSavesAfterEachMessageThatChangedIt() async throws {
@@ -60,7 +74,7 @@ import ThalmeshMessaging
         _ = await nextChats(&events)
         // The link saves right after it told its listeners.
         #expect(await eventually { saves.count == 1 })
-        #expect(file.load().chatsByNode["node-b"]?.map(\.title) == ["Linden"])
+        #expect(try file.load().chatsByNode["node-b"]?.map(\.title) == ["Linden"])
         fixture.session.push(FakeMeshSession.body(
             TMKinds.stateSnapshot, from: "node-b", payload: try TMAppStateSnapshot.with { $0.heartbeat = true }.serializedData()))
         fixture.session.push(FakeMeshSession.body(
@@ -70,7 +84,7 @@ import ThalmeshMessaging
         try await fixture.link.send(OutgoingLine(chat: fixture.chat("node-b", "t1"), text: "Thanks"))
         // Once before the outbox gets the line, once after it took it.
         #expect(saves.count == 4)
-        #expect(file.load().history.lines[fixture.chat("node-b", "t1")]?.map(\.plainText) == ["Done.", "Thanks"])
+        #expect(try file.load().history.lines[fixture.chat("node-b", "t1")]?.map(\.plainText) == ["Done.", "Thanks"])
     }
 
     @Test func aRestoredPermissionCardGetsTheLinksOwnReason() async throws {

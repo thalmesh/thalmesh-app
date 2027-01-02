@@ -1,10 +1,11 @@
 import Foundation
 
 /// Where a scope's link state is saved: one JSON file in the scope's folder, kept out of backups and readable
-/// only after the first unlock. Loading never fails: a missing or unreadable file, or one of another version,
-/// gives an empty state.
+/// only after the first unlock. A file that does not decode, or is of another version, is copied aside before an
+/// empty state is given, so the next save does not destroy it.
 public struct MeshLinkStateFile: Sendable {
     static let name = "link-state.json"
+    static let asideName = "link-state.json.unreadable"
 
     private let folder: ScopeFolder
 
@@ -12,12 +13,20 @@ public struct MeshLinkStateFile: Sendable {
         self.folder = folder
     }
 
-    /// The saved state, or an empty one.
-    public func load() -> MeshLinkState {
-        guard let data = try? Data(contentsOf: folder.file(Self.name)),
-              let state = try? JSONDecoder().decode(MeshLinkState.self, from: data),
+    /// The saved state, or an empty one when there is none or the file cannot be used. Throws when the file is
+    /// there and cannot be read, or cannot be copied aside: a save would then overwrite it.
+    public func load() throws -> MeshLinkState {
+        let data: Data
+        do {
+            data = try Data(contentsOf: folder.file(Self.name))
+        } catch CocoaError.fileReadNoSuchFile {
+            return MeshLinkState()
+        }
+        guard let state = try? JSONDecoder().decode(MeshLinkState.self, from: data),
               state.version == MeshLinkState.currentVersion
         else {
+            try folder.write(data, to: Self.asideName)
+            ScopeRuntime.log.error("link state not usable, kept aside")
             return MeshLinkState()
         }
         return state

@@ -46,7 +46,14 @@ public struct MeshRuntimeFactory: Sendable {
     public func makeLink(for scope: PairedScope) async throws -> (MeshHostLink, ScopeRuntime) {
         let runtime = try makeRuntime(for: scope)
         let file = MeshLinkStateFile(folder: runtime.folder)
-        let link = MeshHostLink(session: runtime, scope: scope, restoring: file.load())
+        let saved: MeshLinkState
+        do {
+            saved = try file.load()
+        } catch {
+            await runtime.stop()
+            throw error
+        }
+        let link = MeshHostLink(session: runtime, scope: scope, restoring: saved)
         await link.observeChanges { state in
             do {
                 try file.save(state)
