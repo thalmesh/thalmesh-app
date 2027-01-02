@@ -114,7 +114,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/thalmesh/thalmesh.git",
       "state" : {
-        "revision" : "8426e1b39ba33ef0b3c701725038df2f2bd9404e"
+        "revision" : "ad2e894658b9eeec3f340beb3038b0f3e5d89533"
       }
     },
     {
