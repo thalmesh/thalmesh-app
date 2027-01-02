@@ -134,8 +134,7 @@ public final class MeshLinks {
     private func drop(_ scope: String) async {
         let mesh = running.removeValue(forKey: scope)
         unavailable.remove(scope)
-        model.disconnect(HostID(scope))
-        model.setNotice(nil, for: HostID(scope))
+        model.remove(HostID(scope))
         await mesh?.stop()
         do {
             try maker.deleteFiles(of: scope)

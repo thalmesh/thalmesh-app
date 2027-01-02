@@ -31,6 +31,7 @@ public final class ChatFeed {
     /// Lines the user took off the screen. The host link may still hand them out; only a served copy, which says
     /// that the host has the line, brings one back.
     private var discarded: Set<LineID> = []
+    private var erased = false
 
     public init(chat: ChatID, cache: LineCache, now: @escaping @Sendable () -> Date = { Date() }) {
         self.chat = chat
@@ -157,7 +158,18 @@ public final class ChatFeed {
         lines.insert(line, at: index)
     }
 
+    /// The host was removed: drops the lines here and in the cache, and keeps nothing a read still under way
+    /// brings.
+    func erase() {
+        erased = true
+        lines = []
+        cache.save([], for: chat)
+    }
+
     private func keep() {
+        guard !erased else {
+            return
+        }
         cache.save(lines.filter { $0.delivery == .served }, for: chat)
     }
 
