@@ -37,12 +37,23 @@ import ThalmeshMessaging
         #expect(try file.load() == MeshLinkState())
     }
 
+    /// What the copies kept aside hold.
+    func aside() throws -> [Data] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.url.path)
+            .filter { $0.hasPrefix(MeshLinkStateFile.asidePrefix) }
+            .map { try Data(contentsOf: folder.file($0)) }
+    }
+
     @Test func aFileThatCannotBeUsedIsKeptAsideBeforeTheNextSave() throws {
         let damaged = Data("{not json".utf8)
         try folder.write(damaged, to: MeshLinkStateFile.name)
         _ = try file.load()
         try file.save(MeshLinkState())
-        #expect(try Data(contentsOf: folder.file(MeshLinkStateFile.asideName)) == damaged)
+        #expect(try aside() == [damaged])
+        let second = Data("[still not".utf8)
+        try folder.write(second, to: MeshLinkStateFile.name)
+        _ = try file.load()
+        #expect(Set(try aside()) == [damaged, second])
     }
 
     @Test func aFileThatCannotBeReadIsAnErrorNotAnEmptyState() throws {

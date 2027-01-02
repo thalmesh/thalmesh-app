@@ -5,7 +5,8 @@ import Foundation
 /// empty state is given, so the next save does not destroy it.
 public struct MeshLinkStateFile: Sendable {
     static let name = "link-state.json"
-    static let asideName = "link-state.json.unreadable"
+    /// A copy kept aside is named by this and a random id, so a second one never overwrites the first.
+    static let asidePrefix = "link-state.json.unreadable-"
 
     private let folder: ScopeFolder
 
@@ -25,7 +26,7 @@ public struct MeshLinkStateFile: Sendable {
         guard let state = try? JSONDecoder().decode(MeshLinkState.self, from: data),
               state.version == MeshLinkState.currentVersion
         else {
-            try folder.write(data, to: Self.asideName)
+            try folder.write(data, to: Self.asidePrefix + UUID().uuidString.lowercased())
             ScopeRuntime.log.error("link state not usable, kept aside")
             return MeshLinkState()
         }
