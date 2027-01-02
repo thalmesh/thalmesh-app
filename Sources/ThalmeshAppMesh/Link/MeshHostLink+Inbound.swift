@@ -5,17 +5,18 @@ import ThalmeshMessaging
 /// What arrives from the mesh. A message that does not parse, of a kind the app does not show, or marked as
 /// test traffic is dropped; only its kind is logged, never its content.
 extension MeshHostLink {
-    func receive(_ body: TMBody) {
+    /// Takes one body in; false when what it changed could not be saved.
+    func receive(_ body: TMBody) -> Bool {
         guard !body.test else {
             Self.log.debug("ignored test traffic of kind \(body.kind, privacy: .public)")
-            return
+            return true
         }
         let before = known
-        defer {
-            if known != before {
-                changed?(known)
-            }
-        }
+        apply(body)
+        return known == before || save()
+    }
+
+    private func apply(_ body: TMBody) {
         do {
             switch body.kind {
             case TMKinds.stateSnapshot:

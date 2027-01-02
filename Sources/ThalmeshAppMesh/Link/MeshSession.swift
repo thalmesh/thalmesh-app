@@ -4,8 +4,8 @@ import ThalmeshMessaging
 /// sending. The app's real session is a thin adapter over a running `ScopeClient` (its delivery sink feeds
 /// `inbound()`, `send` is `ScopeClient.send`); tests use a fake.
 public protocol MeshSession: Sendable {
-    /// The verified, opened bodies as they arrive, in lane order. Called once; the stream ends with the session.
-    func inbound() async -> AsyncStream<TMBody>
+    /// The verified, opened bodies as they arrive, in lane order; each is settled once it is dealt with. Called once; the stream ends with the session.
+    func inbound() async -> AsyncStream<InboundBody>
 
     /// The session's state, the current one first. Called once; the stream ends with the session.
     func states() async -> AsyncStream<MeshSessionState>

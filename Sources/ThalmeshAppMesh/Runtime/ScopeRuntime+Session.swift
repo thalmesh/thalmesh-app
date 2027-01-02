@@ -3,7 +3,7 @@ import ThalmeshMessaging
 /// The runtime as the link's session: what the receiver delivers, the link's state, and sending through the
 /// outbox.
 extension ScopeRuntime: MeshSession {
-    public func inbound() -> AsyncStream<TMBody> {
+    public func inbound() -> AsyncStream<InboundBody> {
         parts.inbound
     }
 

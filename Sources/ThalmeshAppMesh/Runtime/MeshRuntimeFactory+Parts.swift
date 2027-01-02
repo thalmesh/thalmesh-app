@@ -22,13 +22,14 @@ extension MeshRuntimeFactory {
         let outboxStore = try InboxStoreLocation.openOutbox(directory: folder.url)
         let sealer = EnvelopeSealer(node: scope.nodeID, signer: signer)
         let outbox = Outbox(sealer: sealer, roster: empty, store: outboxStore, transport: transport)
-        let (inbound, inboundEnd) = AsyncStream.makeStream(of: TMBody.self)
+        let (inbound, inboundEnd) = AsyncStream.makeStream(of: InboundBody.self)
+        let sink = InboundSink(continuation: inboundEnd)
         let receiver = Receiver(
             mailbox: scope.mailbox,
             roster: empty,
             keys: vault,
             store: inbox,
-            sink: InboundSink(continuation: inboundEnd),
+            sink: sink,
             ackSink: outbox)
         let batcher = AckBatcher(sealer: sealer, roster: empty, transport: transport)
         let hubRoster = HubRoster(transport: transport, root: root, pullLimit: timing.rosterPullLimit)
@@ -38,6 +39,7 @@ extension MeshRuntimeFactory {
             reports: reports,
             inbound: inbound,
             inboundEnd: inboundEnd,
+            sink: sink,
             rosters: RosterKeeper(hubs: scope.hubs, roster: hubRoster, pull: rosterPull(config: config, root: root)),
             epochs: EpochKeeper(
                 vault: vault,

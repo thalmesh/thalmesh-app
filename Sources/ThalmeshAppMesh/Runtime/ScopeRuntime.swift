@@ -63,6 +63,8 @@ public actor ScopeRuntime {
     /// streams. Acks still waiting are not sent; call `suspend()` first for that. A second call returns when
     /// the first is done.
     public func stop() async {
+        // First, also ahead of a suspend under way: the link may have stopped taking bodies, and the client waits.
+        parts.sink.close()
         await inLifecycle { await $0.end() }
     }
 

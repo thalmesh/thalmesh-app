@@ -5,14 +5,14 @@ import ThalmeshMessaging
 /// A mesh session for tests: the test pushes arriving bodies and states, sets the outbox's answers, and reads
 /// what was sent.
 actor FakeMeshSession: MeshSession {
-    private let inboundPair = AsyncStream.makeStream(of: TMBody.self)
+    private let inboundPair = AsyncStream.makeStream(of: InboundBody.self)
     private let statePair = AsyncStream.makeStream(of: MeshSessionState.self)
     private(set) var sent: [(body: TMBody, node: String)] = []
     private var outcomes: [MeshSendOutcome] = []
     private(set) var keys: [String?] = []
     private var onSend: (@Sendable () async -> Void)?
 
-    func inbound() -> AsyncStream<TMBody> {
+    func inbound() -> AsyncStream<InboundBody> {
         inboundPair.stream
     }
 
@@ -37,8 +37,8 @@ actor FakeMeshSession: MeshSession {
         onSend = action
     }
 
-    nonisolated func push(_ body: TMBody) {
-        inboundPair.continuation.yield(body)
+    nonisolated func push(_ body: TMBody, settle: @escaping @Sendable (Bool) -> Void = { _ in }) {
+        inboundPair.continuation.yield(InboundBody(body: body, settle: settle))
     }
 
     nonisolated func push(_ state: MeshSessionState) {

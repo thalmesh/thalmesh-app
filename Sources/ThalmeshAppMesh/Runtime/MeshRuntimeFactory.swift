@@ -54,13 +54,7 @@ public struct MeshRuntimeFactory: Sendable {
             throw error
         }
         let link = MeshHostLink(session: runtime, scope: scope, restoring: saved)
-        await link.observeChanges { state in
-            do {
-                try file.save(state)
-            } catch {
-                ScopeRuntime.log.error("link state not saved: \(String(describing: error), privacy: .private)")
-            }
-        }
+        await link.observeChanges { try file.save($0) }
         return (link, runtime)
     }
 
