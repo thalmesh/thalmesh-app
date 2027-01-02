@@ -24,7 +24,7 @@ extension ScopeRuntime: MeshSession {
     /// Hands `body` to the outbox. Before the first roster it pulls one, since a message is sealed to the
     /// node's key that the roster names. Refused unless the runtime runs: a send opens the link, which
     /// `suspend()` and `stop()` closed. `suspend()` and `stop()` wait for a send under way.
-    public func send(_ body: TMBody, to node: String) async -> MeshSendOutcome {
+    public func send(_ body: TMBody, to node: String, idempotencyKey: String? = nil) async -> MeshSendOutcome {
         guard active else {
             return .refused(stopped ? MeshSendOutcome.stopped : MeshSendOutcome.notRunning)
         }
@@ -44,7 +44,7 @@ extension ScopeRuntime: MeshSession {
             return .refused(stopped ? MeshSendOutcome.stopped : MeshSendOutcome.notRunning)
         }
         do {
-            try await parts.client.send(body, to: node)
+            try await parts.client.send(body, to: node, idempotencyKey: idempotencyKey)
             return .accepted
         } catch {
             return MeshSendOutcome(refusing: error)

@@ -96,7 +96,7 @@ public actor MeshHostLink: HostLink {
         let body = try MeshMapping.tabSay(line, node: address.node, tab: address.tab)
         let earlier = known.history.line(line.id, in: line.chat)
         recordOwn(line, .sending)
-        switch await session.send(body, to: address.node) {
+        switch await session.send(body, to: address.node, idempotencyKey: line.id.rawValue) {
         case .accepted:
             accepted.insert(line.id)
             recordOwn(line, .sent)

@@ -12,5 +12,6 @@ public protocol MeshSession: Sendable {
 
     /// Seals `body` for `node` and hands it to the outbox. `body` carries kind, lane, class, payload and
     /// origin fields; the sender stamps the rest. Returns once the outbox took or refused it.
-    func send(_ body: TMBody, to node: String) async -> MeshSendOutcome
+    /// A repeat under the same `idempotencyKey` sends nothing new while the first message is still on its way.
+    func send(_ body: TMBody, to node: String, idempotencyKey: String?) async -> MeshSendOutcome
 }
