@@ -30,6 +30,8 @@ import ThalmeshMessaging
         let sent = await fixture.session.sent
         #expect(sent.count == 2)
         #expect(sent.map(\.node) == ["node-b", "node-b"])
+        // The outbox gets the line's id as its key, so a try after a kill sends no second message.
+        #expect(await fixture.session.keys == [line.id.rawValue, line.id.rawValue])
         #expect(sent.map(\.body.originID) == [line.id.rawValue, line.id.rawValue])
         let body = try #require(sent.last?.body)
         #expect(body.kind == TMKinds.tabSay)
