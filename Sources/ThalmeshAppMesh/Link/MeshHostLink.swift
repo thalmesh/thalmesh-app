@@ -23,7 +23,7 @@ public actor MeshHostLink: HostLink {
     /// The ids of lines the outbox took; sending one again changes nothing.
     var accepted: Set<LineID>
     /// Told what the link knows after each change to its chats, cards or lines.
-    var changed: (@Sendable (MeshLinkState) -> Void)?
+    var changed: (@Sendable (MeshLinkState) throws -> Void)?
     private var listeners: [UUID: AsyncStream<HostEvent>.Continuation] = [:]
     private var pumps: [Task<Void, Never>] = []
     private var started = false
@@ -43,7 +43,7 @@ public actor MeshHostLink: HostLink {
 
     /// Calls `observer` with what the link knows after each message or sent line that changed its chats, cards
     /// or lines, in order, on the link's actor (so it should be quick, like writing a file).
-    public func observeChanges(_ observer: @escaping @Sendable (MeshLinkState) -> Void) {
+    public func observeChanges(_ observer: @escaping @Sendable (MeshLinkState) throws -> Void) {
         changed = observer
     }
 
@@ -110,14 +110,14 @@ public actor MeshHostLink: HostLink {
             } else {
                 known.history.remove(line.id, in: line.chat)
             }
-            changed?(known)
+            save()
             throw SendError.refused(reason)
         }
     }
 
     private func recordOwn(_ line: OutgoingLine, _ delivery: Delivery) {
         record(ChatLine(id: line.id, chat: line.chat, author: .me, text: line.text, at: line.writtenAt, delivery: delivery))
-        changed?(known)
+        save()
     }
 
     public func answer(_ answer: QuestionAnswer) async throws {
@@ -134,6 +134,18 @@ public actor MeshHostLink: HostLink {
             var chat = chat
             chat.waiting = known.cards.waiting(in: chat.id)
             return chat
+        }
+    }
+
+    /// Tells the observer what the link knows; false when it could not keep it.
+    @discardableResult
+    func save() -> Bool {
+        do {
+            try changed?(known)
+            return true
+        } catch {
+            ScopeRuntime.log.error("link state not saved: \(String(describing: error), privacy: .private)")
+            return false
         }
     }
 
@@ -174,8 +186,8 @@ public actor MeshHostLink: HostLink {
         let session = session
         pumps = [
             Task { [weak self] in
-                for await body in await session.inbound() {
-                    await self?.receive(body)
+                for await arrived in await session.inbound() {
+                    arrived.settle(await self?.receive(arrived.body) ?? false)
                 }
             },
             Task { [weak self] in

@@ -11,8 +11,10 @@ struct ScopeParts: Sendable {
     /// Whether each connect and pull of `transport` worked.
     let reports: AsyncStream<Bool>
     /// The bodies the receiver delivers, and its end.
-    let inbound: AsyncStream<TMBody>
-    let inboundEnd: AsyncStream<TMBody>.Continuation
+    let inbound: AsyncStream<InboundBody>
+    let inboundEnd: AsyncStream<InboundBody>.Continuation
+    /// Where the receiver waits for each body to be kept.
+    let sink: InboundSink
     let rosters: RosterKeeper
     let epochs: EpochKeeper
     let folder: ScopeFolder

@@ -14,7 +14,7 @@ let package = Package(
     ],
     dependencies: [
         // Pinned by revision: the Thalmesh libraries have no release yet.
-        .package(url: "https://github.com/thalmesh/thalmesh.git", revision: "5330cae063e42fdc72c58b33e9895e36612672f0"),
+        .package(url: "https://github.com/thalmesh/thalmesh.git", revision: "8426e1b39ba33ef0b3c701725038df2f2bd9404e"),
         // Both already dependencies of the package above, at these pins; named here because the app makes its own
         // NATS user nkey and reads the pairing messages. Keep the messaging revision equal to thalmesh's.
         .package(url: "https://github.com/thalmesh/thalmesh-messaging.git", revision: "1025c7b7f91d00a43e4b3669e526f4ab698e3b98"),
