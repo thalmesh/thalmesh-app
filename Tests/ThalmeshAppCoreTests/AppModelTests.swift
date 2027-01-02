@@ -46,6 +46,17 @@ import Testing
         #expect(model.feed(chat) === feed)
     }
 
+    @Test func aRemovedHostLeavesNoLinesBehind() async throws {
+        let (model, host) = await connected()
+        let chat = ChatID(host: host.id, session: "quill")
+        let feed = model.feed(chat)
+        await feed.send("thanks", using: try #require(model.link(for: chat)))
+        await waitUntil { feed.lines.contains { $0.author == .them } }
+        model.remove(host.id)
+        #expect(model.sections.ordered.isEmpty)
+        #expect(model.feed(chat).lines.isEmpty)
+    }
+
     @Test func disconnectDropsTheHost() async {
         let (model, host) = await connected()
         model.disconnect(host.id)

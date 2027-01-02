@@ -57,6 +57,17 @@ public final class AppModel {
         rebuildSections()
     }
 
+    /// Disconnects a host that was removed and forgets what was kept of its chats, so that pairing it again
+    /// starts from nothing.
+    public func remove(_ host: HostID) {
+        disconnect(host)
+        hostNotices[host] = nil
+        for (chat, feed) in feeds where chat.host == host {
+            feed.erase()
+            feeds[chat] = nil
+        }
+    }
+
     /// Sets the sentence shown with a host, or clears it with nil.
     public func setNotice(_ text: String?, for host: HostID) {
         hostNotices[host] = text
