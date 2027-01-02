@@ -1,3 +1,4 @@
+import Foundation
 import ThalmeshAppCore
 
 /// What a mesh link knows, to save and to start a new link from: the mesh brings only new mail, so a restarted
@@ -13,6 +14,10 @@ public struct MeshLinkState: Codable, Equatable, Sendable {
     var chatsByNode: [String: [ChatSummary]]
     var cards: MeshCards
     var history: MeshHistory
+    /// The envelope ids of the latest bodies that changed the state, oldest first. Saved with the change, so one
+    /// handed over again after a later save kept it is not applied over newer state. Nil in older saved states.
+    var applied: [Data]?
+    static let appliedCap = 256
 
     /// Nothing known yet.
     public init() {
@@ -24,5 +29,9 @@ public struct MeshLinkState: Codable, Equatable, Sendable {
         self.chatsByNode = chatsByNode
         self.cards = cards
         self.history = history
+    }
+
+    mutating func remember(_ envelope: Data) {
+        applied = Array(((applied ?? []) + [envelope]).suffix(Self.appliedCap))
     }
 }

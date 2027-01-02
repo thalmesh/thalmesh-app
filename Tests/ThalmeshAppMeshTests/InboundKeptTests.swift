@@ -33,6 +33,34 @@ import ThalmeshMessaging
         #expect(try await kept(save: { _ in throw SaveFailed() }) == false)
     }
 
+    @Test func aReplayedBodyIsNotAppliedOverNewerState() async throws {
+        let first = MeshLinkFixture()
+        await first.link.observeChanges { _ in throw SaveFailed() }
+        _ = await first.link.events()
+        var opened = TMAppQuestionOpened()
+        opened.tab = "t1"
+        opened.toolUseID = "q1"
+        let open = FakeMeshSession.body(TMKinds.questionOpened, from: "node-b", payload: try opened.serializedData())
+        var settled = TMAppQuestionSettled()
+        settled.tab = "t1"
+        settled.toolUseID = "q1"
+        let close = FakeMeshSession.body(TMKinds.questionSettled, from: "node-b", payload: try settled.serializedData())
+        let (results, result) = AsyncStream.makeStream(of: Bool.self)
+        var iterator = results.makeAsyncIterator()
+        first.session.push(open) { result.yield($0) }
+        _ = await iterator.next()
+        first.session.push(close) { result.yield($0) }
+        _ = await iterator.next()
+        let saved = await first.link.saved()
+
+        let second = MeshLinkFixture()
+        let restored = MeshHostLink(session: second.session, scope: MeshLinkFixture.scope, restoring: saved)
+        _ = await restored.events()
+        second.session.push(open) { result.yield($0) }
+        #expect(await iterator.next() == true)
+        #expect(await restored.saved() == saved)
+    }
+
     @Test func theSinkReturnsOnceKeptAndThrowsOtherwise() async throws {
         let (stream, continuation) = AsyncStream.makeStream(of: InboundBody.self)
         let sink = InboundSink(continuation: continuation)

@@ -11,9 +11,16 @@ extension MeshHostLink {
             Self.log.debug("ignored test traffic of kind \(body.kind, privacy: .public)")
             return true
         }
+        if known.applied?.contains(body.envelopeID) == true {
+            return save() // handed over again: its change is in the state already
+        }
         let before = known
         apply(body)
-        return known == before || save()
+        guard known != before else {
+            return true
+        }
+        known.remember(body.envelopeID)
+        return save()
     }
 
     private func apply(_ body: TMBody) {
